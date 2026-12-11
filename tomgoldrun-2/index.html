@@ -1,1 +1,2247 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>톰 골드런 - Tom Gold Run 3D</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js (r128) 로드 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Tone.js (사운드 효과) 로드 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.min.js"></script>
+    <!-- Google Fonts: Jua & Noto Sans KR -->
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet">
 
+    <style>
+        /* 게임 전용 폰트 및 레이아웃 스타일 */
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Noto Sans KR', sans-serif;
+            background: linear-gradient(180deg, #38bdf8 0%, #7dd3fc 100%);
+            touch-action: none; /* 모바일 스와이프 간섭 방지 */
+        }
+
+        .font-game {
+            font-family: 'Jua', 'Noto Sans KR', sans-serif;
+        }
+
+        /* 메인 게임 래퍼 */
+        #app-wrapper {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            height: 100%;
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 10px;
+            gap: 10px;
+        }
+
+        /* 3D 캔버스 컨테이너 */
+        #game-stage {
+            position: relative;
+            flex: 1;
+            width: 100%;
+            min-height: 0;
+            border-radius: 24px;
+            overflow: hidden;
+            box-shadow: 0 20px 45px rgba(15, 23, 42, 0.35), inset 0 0 0 3px rgba(255, 255, 255, 0.45);
+            background: #60a5fa;
+        }
+
+        #game-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: grab;
+        }
+
+        #game-canvas:active {
+            cursor: grabbing;
+        }
+
+        /* 3D 스타일 버블 게임 버튼 */
+        .game-btn {
+            position: relative;
+            border-radius: 18px;
+            border: 3px solid rgba(255, 255, 255, 0.75);
+            font-family: 'Jua', sans-serif;
+            letter-spacing: 0.5px;
+            transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.15s ease;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .game-btn:hover {
+            filter: brightness(1.07);
+            transform: translateY(-2px);
+        }
+
+        .game-btn:active {
+            transform: translateY(3px) scale(0.97);
+        }
+
+        .btn-gold {
+            background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+            color: #451a03;
+            box-shadow: 0 6px 0 #b45309, 0 10px 20px rgba(180, 83, 9, 0.35);
+        }
+        .btn-gold:active {
+            box-shadow: 0 2px 0 #b45309, 0 4px 10px rgba(180, 83, 9, 0.35);
+        }
+
+        .btn-green {
+            background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+            color: #ffffff;
+            text-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+            box-shadow: 0 6px 0 #15803d, 0 10px 20px rgba(21, 128, 61, 0.35);
+        }
+        .btn-green:active {
+            box-shadow: 0 2px 0 #15803d, 0 4px 10px rgba(21, 128, 61, 0.35);
+        }
+
+        .btn-blue {
+            background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+            color: #ffffff;
+            text-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+            box-shadow: 0 5px 0 #0369a1, 0 8px 16px rgba(3, 105, 161, 0.3);
+        }
+        .btn-blue:active {
+            box-shadow: 0 2px 0 #0369a1, 0 3px 8px rgba(3, 105, 161, 0.3);
+        }
+
+        .btn-purple {
+            background: linear-gradient(180deg, #c084fc 0%, #7e22ce 100%);
+            color: #ffffff;
+            text-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+            box-shadow: 0 5px 0 #581c87, 0 8px 16px rgba(88, 28, 135, 0.3);
+        }
+        .btn-purple:active {
+            box-shadow: 0 2px 0 #581c87, 0 3px 8px rgba(88, 28, 135, 0.3);
+        }
+
+        .btn-red {
+            background: linear-gradient(180deg, #f87171 0%, #dc2626 100%);
+            color: #ffffff;
+            text-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+            box-shadow: 0 5px 0 #991b1b, 0 8px 16px rgba(153, 27, 27, 0.3);
+        }
+
+        /* HUD 카드 */
+        .hud-pill {
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(8px);
+            border: 2px solid rgba(255, 255, 255, 0.35);
+            border-radius: 999px;
+            box-shadow: 0 6px 14px rgba(0, 0, 0, 0.22);
+        }
+
+        /* 모달 카드 */
+        .modal-card {
+            background: linear-gradient(180deg, #ffffff 0%, #f0f9ff 100%);
+            border: 4px solid #38bdf8;
+            border-radius: 28px;
+            box-shadow: 0 24px 55px rgba(15, 23, 42, 0.45);
+            animation: popIn 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.82); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+
+        .animate-float {
+            animation: floatSlow 2.2s ease-in-out infinite;
+        }
+
+        /* 토스트 메시지 */
+        #toast-banner {
+            transition: all 0.25s ease;
+        }
+
+        /* 난이도 선택 버튼 스타일 */
+        .diff-btn {
+            border-radius: 14px;
+            border: 2px solid #cbd5e1;
+            background: #f8fafc;
+            color: #475569;
+            font-family: 'Jua', sans-serif;
+            transition: all 0.15s ease;
+            cursor: pointer;
+        }
+        .diff-btn:hover {
+            transform: translateY(-1px);
+            border-color: #94a3b8;
+        }
+        .diff-btn.active-1 {
+            background: linear-gradient(180deg, #dcfce7 0%, #86efac 100%);
+            border-color: #16a34a;
+            color: #14532d;
+            box-shadow: 0 3px 0 #15803d;
+        }
+        .diff-btn.active-2 {
+            background: linear-gradient(180deg, #fef9c3 0%, #fde047 100%);
+            border-color: #ca8a04;
+            color: #713f12;
+            box-shadow: 0 3px 0 #a16207;
+        }
+        .diff-btn.active-3 {
+            background: linear-gradient(180deg, #fee2e2 0%, #fca5a5 100%);
+            border-color: #dc2626;
+            color: #7f1d1d;
+            box-shadow: 0 3px 0 #b91c1c;
+        }
+    </style>
+</head>
+<body>
+
+<div id="app-wrapper">
+    <!-- 상단 바: 게임 타이틀 & 유틸 버튼 (캔버스 외부 배치) -->
+    <header class="flex items-center justify-between gap-2 px-3 py-2 bg-white/85 backdrop-blur-md rounded-2xl shadow-md border-2 border-white">
+        <div class="flex items-center gap-2">
+            <!-- 인라인 SVG 고양이 뱃지 -->
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-300 to-orange-500 flex items-center justify-center shadow-inner border-2 border-white shrink-0">
+                <svg viewBox="0 0 64 64" class="w-8 h-8">
+                    <polygon points="10,24 16,6 28,18" fill="#64748b"/>
+                    <polygon points="54,24 48,6 36,18" fill="#64748b"/>
+                    <polygon points="14,22 18,11 25,18" fill="#fda4af"/>
+                    <polygon points="50,22 46,11 39,18" fill="#fda4af"/>
+                    <circle cx="32" cy="36" r="20" fill="#94a3b8"/>
+                    <ellipse cx="32" cy="43" rx="12" ry="9" fill="#f8fafc"/>
+                    <circle cx="24" cy="32" r="4" fill="#22c55e"/>
+                    <circle cx="40" cy="32" r="4" fill="#22c55e"/>
+                    <circle cx="24" cy="32" r="2" fill="#0f172a"/>
+                    <circle cx="40" cy="32" r="2" fill="#0f172a"/>
+                    <polygon points="29,39 35,39 32,43" fill="#fb7185"/>
+                </svg>
+            </div>
+            <div>
+                <h1 class="font-game text-lg sm:text-2xl leading-none text-slate-800 tracking-wide">톰 골드런 <span class="text-amber-500">3D</span></h1>
+                <p class="text-[11px] sm:text-xs text-slate-500 font-bold">도둑 너구리를 쫓아 금괴를 되찾으세요!</p>
+            </div>
+        </div>
+
+        <!-- 상단 액션 버튼 -->
+        <div class="flex items-center gap-2">
+            <button id="btn-house-top" class="game-btn btn-purple px-3 py-1.5 text-xs sm:text-sm" title="톰의 집 업그레이드">
+                <span>🏠</span><span class="hidden sm:inline">집 업그레이드</span>
+            </button>
+            <button id="btn-reset-cam" class="game-btn btn-blue px-3 py-1.5 text-xs sm:text-sm" title="카메라 시점 초기화">
+                <span>🎥</span><span class="hidden md:inline">시점 초기화</span>
+            </button>
+            <button id="btn-sound" class="game-btn btn-gold px-3 py-1.5 text-xs sm:text-sm" title="사운드 켜기/끄기">
+                <span id="sound-icon">🔊</span>
+            </button>
+            <button id="btn-pause" class="game-btn btn-green px-3 py-1.5 text-xs sm:text-sm" title="일시정지">
+                <span id="pause-icon">⏸️</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 중앙 3D 게임 스테이지 -->
+    <main id="game-stage">
+        <canvas id="game-canvas"></canvas>
+
+        <!-- 인게임 HUD 오버레이 -->
+        <div class="pointer-events-none absolute top-3 left-3 right-3 flex flex-wrap items-start justify-between gap-2 z-10">
+            <!-- 왼쪽: 점수 & 배율 -->
+            <div class="flex flex-col gap-1.5">
+                <div class="hud-pill px-4 py-1.5 flex items-center gap-2 text-white">
+                    <span class="text-xs font-bold text-sky-300 uppercase">SCORE</span>
+                    <span id="hud-score" class="font-game text-xl sm:text-2xl tracking-wider text-white">0</span>
+                    <span id="hud-multiplier" class="px-2 py-0.5 rounded-full bg-amber-400 text-amber-950 font-game text-xs sm:text-sm">x1</span>
+                </div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                    <div class="hud-pill px-3 py-1 flex items-center gap-1.5 text-xs text-slate-200 w-fit">
+                        <span>🏆 최고</span>
+                        <span id="hud-best" class="font-game text-amber-300 text-sm">0</span>
+                    </div>
+                    <div id="hud-difficulty" class="hud-pill px-3 py-1 text-xs font-game text-emerald-300 w-fit">
+                        🌱 1단계 쉬움
+                    </div>
+                </div>
+            </div>
+
+            <!-- 오른쪽: 금괴 카운터 & 활성 아이템 -->
+            <div class="flex flex-col items-end gap-1.5">
+                <div class="hud-pill px-4 py-1.5 flex items-center gap-2 text-white">
+                    <!-- 금괴 SVG 아이콘 -->
+                    <svg viewBox="0 0 36 24" class="w-6 h-4 shrink-0">
+                        <polygon points="6,4 30,4 35,20 1,20" fill="#f59e0b" stroke="#fef08a" stroke-width="2"/>
+                        <polygon points="8,6 28,6 31,12 5,12" fill="#fde047"/>
+                    </svg>
+                    <span id="hud-gold" class="font-game text-xl sm:text-2xl text-amber-300">0</span>
+                </div>
+                <!-- 활성 파워업 표시 영역 -->
+                <div id="powerup-bars" class="flex flex-col items-end gap-1"></div>
+            </div>
+        </div>
+
+        <!-- 인게임 알림 토스트 (파워업 획득, 집 레벨업 등) -->
+        <div id="toast-banner" class="pointer-events-none absolute top-20 left-1/2 -translate-x-1/2 z-20 opacity-0 scale-90">
+            <div id="toast-text" class="px-5 py-2 rounded-full bg-slate-900/85 text-amber-300 font-game text-base sm:text-xl border-2 border-amber-400 shadow-xl whitespace-nowrap">
+                메시지
+            </div>
+        </div>
+
+        <!-- 시작 / 일시정지 / 게임오버 / 집 업그레이드 모달 오버레이 -->
+        <div id="modal-overlay" class="absolute inset-0 z-30 flex items-center justify-center bg-slate-900/55 backdrop-blur-[3px] p-4">
+            
+            <!-- 1. 시작 화면 -->
+            <div id="panel-start" class="modal-card w-full max-w-md p-6 text-center">
+                <div class="animate-float inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-gradient-to-br from-amber-300 to-orange-500 border-4 border-white shadow-lg mb-3">
+                    <span class="text-5xl">🐱</span>
+                </div>
+                <h2 class="font-game text-3xl sm:text-4xl text-slate-800 mb-1">톰 골드런!</h2>
+                <p class="text-sm text-slate-600 font-medium mb-4">
+                    너구리 도둑이 금괴를 훔쳐 달아났어요!<br>
+                    장애물을 피해 금괴를 모으고 집을 업그레이드하세요!
+                </p>
+
+                <!-- 보유 금괴 & 현재 배율 요약 -->
+                <div class="grid grid-cols-2 gap-2.5 mb-4">
+                    <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-2.5">
+                        <div class="text-xs font-bold text-amber-700">보유 금괴</div>
+                        <div id="start-total-gold" class="font-game text-2xl text-amber-600">0</div>
+                    </div>
+                    <div class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-2.5">
+                        <div class="text-xs font-bold text-sky-700">톰의 집 배율</div>
+                        <div id="start-house-mult" class="font-game text-2xl text-sky-600">Lv.1 (x1)</div>
+                    </div>
+                </div>
+
+                <!-- 난이도 3단계 선택 (기본 1단계) -->
+                <div class="mb-4 text-left">
+                    <div class="flex items-center justify-between mb-1.5 px-1">
+                        <span class="text-xs font-bold text-slate-700">🎯 난이도 선택</span>
+                        <span id="diff-desc-text" class="text-[11px] font-bold text-emerald-600">느긋한 속도 · 장애물 적음</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" data-diff="1" class="diff-btn active-1 py-2 px-1 text-xs sm:text-sm">🌱 1단계<br><span class="text-[11px]">쉬움</span></button>
+                        <button type="button" data-diff="2" class="diff-btn py-2 px-1 text-xs sm:text-sm">⚡ 2단계<br><span class="text-[11px]">보통</span></button>
+                        <button type="button" data-diff="3" class="diff-btn py-2 px-1 text-xs sm:text-sm">🔥 3단계<br><span class="text-[11px]">어려움</span></button>
+                    </div>
+                </div>
+
+                <!-- 조작 안내 -->
+                <div class="bg-slate-100 rounded-2xl p-3 mb-5 text-xs text-slate-600 text-left space-y-1">
+                    <div class="font-bold text-slate-700 mb-1">🎮 조작 방법</div>
+                    <div>• <b>키보드</b>: ←/→ (차선 이동), ↑/Space (점프), ↓ (슬라이딩/급강하)</div>
+                    <div>• <b>모바일/터치</b>: 화면 상하좌우 스와이프 또는 하단 버튼</div>
+                    <div>• <b>카메라</b>: 마우스 드래그로 3D 시점 각도 조절 가능</div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-3 justify-center">
+                    <button id="btn-start-play" class="game-btn btn-green px-7 py-3.5 text-xl flex-1">
+                        <span>🏃</span> 달리기 시작!
+                    </button>
+                    <button id="btn-open-house-start" class="game-btn btn-purple px-5 py-3.5 text-lg">
+                        <span>🏠</span> 집 꾸미기
+                    </button>
+                </div>
+            </div>
+
+            <!-- 2. 일시정지 화면 -->
+            <div id="panel-pause" class="modal-card hidden w-full max-w-sm p-6 text-center">
+                <h2 class="font-game text-3xl text-slate-800 mb-2">⏸️ 일시정지</h2>
+                <p class="text-sm text-slate-500 mb-5">잠시 숨을 고르고 다시 달려볼까요?</p>
+                <div class="flex flex-col gap-3">
+                    <button id="btn-resume" class="game-btn btn-green py-3 text-xl w-full">▶️ 계속 달리기</button>
+                    <button id="btn-restart-pause" class="game-btn btn-gold py-3 text-lg w-full">🔄 처음부터 다시</button>
+                    <button id="btn-home-pause" class="game-btn btn-blue py-3 text-lg w-full">🏠 메인 화면으로</button>
+                </div>
+            </div>
+
+            <!-- 3. 게임 오버 화면 -->
+            <div id="panel-gameover" class="modal-card hidden w-full max-w-md p-6 text-center">
+                <div class="text-5xl mb-2">💥</div>
+                <h2 class="font-game text-3xl text-rose-600 mb-1">앗! 부딪혔어요!</h2>
+                <p id="gameover-subtitle" class="text-sm text-slate-600 mb-4">도둑 너구리가 도망쳤지만 금괴는 지켰어요!</p>
+
+                <div class="grid grid-cols-2 gap-3 mb-4">
+                    <div class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-3">
+                        <div class="text-xs font-bold text-sky-700">이번 점수</div>
+                        <div id="go-score" class="font-game text-2xl text-sky-600">0</div>
+                    </div>
+                    <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-3">
+                        <div class="text-xs font-bold text-amber-700">획득 금괴</div>
+                        <div id="go-gold" class="font-game text-2xl text-amber-600">+0</div>
+                    </div>
+                </div>
+
+                <div class="bg-slate-100 rounded-2xl px-4 py-2.5 mb-4 flex items-center justify-between text-sm">
+                    <span class="font-bold text-slate-600">🏆 최고 기록</span>
+                    <span id="go-best" class="font-game text-xl text-indigo-600">0</span>
+                </div>
+
+                <!-- 게임오버 화면에서도 바로 난이도 변경 가능 -->
+                <div class="mb-4">
+                    <div class="text-xs font-bold text-slate-500 mb-1.5">🎯 다음 달리기 난이도</div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" data-diff="1" class="diff-btn active-1 py-1.5 px-1 text-xs">🌱 1단계 쉬움</button>
+                        <button type="button" data-diff="2" class="diff-btn py-1.5 px-1 text-xs">⚡ 2단계 보통</button>
+                        <button type="button" data-diff="3" class="diff-btn py-1.5 px-1 text-xs">🔥 3단계 어려움</button>
+                    </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <button id="btn-retry" class="game-btn btn-green px-6 py-3.5 text-xl flex-1">🔄 다시 달리기</button>
+                    <button id="btn-open-house-go" class="game-btn btn-purple px-5 py-3.5 text-lg">🏠 집 업그레이드</button>
+                </div>
+            </div>
+
+            <!-- 4. 톰의 집 업그레이드 화면 -->
+            <div id="panel-house" class="modal-card hidden w-full max-w-md p-6 text-center">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="font-game text-2xl sm:text-3xl text-slate-800">🏠 톰의 드림 하우스</h2>
+                    <span id="house-bank-gold" class="px-3 py-1 rounded-full bg-amber-100 border-2 border-amber-300 font-game text-amber-700 text-sm">금괴 0</span>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-600 mb-4">
+                    금괴로 집을 업그레이드하면 <b>영구 점수 배율</b>이 올라갑니다!
+                </p>
+
+                <!-- 집 단계 시각화 카드 -->
+                <div class="bg-gradient-to-b from-sky-100 to-emerald-100 border-2 border-sky-200 rounded-2xl p-4 mb-4">
+                    <div id="house-emoji" class="text-6xl mb-1 animate-float">🏚️</div>
+                    <div id="house-title" class="font-game text-2xl text-slate-800">Lv.1 아담한 오두막</div>
+                    <div id="house-desc" class="text-xs text-slate-600 mt-1">현재 기본 점수 배율: x1</div>
+                    <!-- 레벨 진행 바 -->
+                    <div class="w-full bg-white/80 h-3 rounded-full overflow-hidden mt-3 border border-sky-200">
+                        <div id="house-progress" class="h-full bg-gradient-to-r from-amber-400 to-emerald-500 transition-all duration-300" style="width: 20%;"></div>
+                    </div>
+                </div>
+
+                <div class="flex flex-col gap-2.5">
+                    <button id="btn-upgrade-house" class="game-btn btn-gold py-3 text-lg w-full">
+                        ✨ 업그레이드 (금괴 30개)
+                    </button>
+                    <button id="btn-close-house" class="game-btn btn-blue py-2.5 text-base w-full">
+                        ↩️ 돌아가기
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- 하단 터치/클릭 컨트롤 바 (캔버스 외부 배치) -->
+    <footer class="flex items-center justify-center gap-2 sm:gap-4 px-2 py-1">
+        <button id="ctrl-left" class="game-btn btn-blue flex-1 max-w-[110px] py-2.5 sm:py-3 text-lg sm:text-xl" aria-label="왼쪽 이동">
+            ⬅️ <span class="hidden sm:inline text-sm">왼쪽</span>
+        </button>
+        <button id="ctrl-jump" class="game-btn btn-green flex-1 max-w-[120px] py-2.5 sm:py-3 text-lg sm:text-xl" aria-label="점프">
+            ⬆️ <span class="hidden sm:inline text-sm">점프</span>
+        </button>
+        <button id="ctrl-slide" class="game-btn btn-gold flex-1 max-w-[120px] py-2.5 sm:py-3 text-lg sm:text-xl" aria-label="슬라이딩">
+            ⬇️ <span class="hidden sm:inline text-sm">구르기</span>
+        </button>
+        <button id="ctrl-right" class="game-btn btn-blue flex-1 max-w-[110px] py-2.5 sm:py-3 text-lg sm:text-xl" aria-label="오른쪽 이동">
+            <span class="hidden sm:inline text-sm">오른쪽</span> ➡️
+        </button>
+    </footer>
+</div>
+
+<script>
+/**
+ * ============================================================================
+ * 톰 골드런 (Tom Gold Run 3D) - 단일 파일 완전판
+ * Three.js (r128) 기반 3D 무한 러너 + Tone.js 신디사이저 사운드 엔진
+ * ============================================================================
+ */
+
+// ----------------------------------------------------------------------------
+// 1. 전역 상수 및 게임 설정
+// ----------------------------------------------------------------------------
+const LANES = [-3.0, 0.0, 3.0]; // 3개 차선 X 좌표
+const GRAVITY = -40.0;          // 점프 중력 가속도 (체공 시간을 살짝 늘려 여유 확보)
+const JUMP_VELOCITY = 16.0;     // 점프 초기 속도
+const FAST_FALL_VELOCITY = -28; // 공중에서 아래 입력 시 급강하 속도
+const SLIDE_DURATION = 0.80;    // 슬라이딩 지속 시간 (초) - 여유롭게 통과
+
+// 3단계 난이도 설정 (기본: 1단계 쉬움)
+const DIFFICULTY_LEVELS = {
+    1: {
+        id: 1,
+        label: '1단계 쉬움',
+        badge: '🌱 1단계 쉬움',
+        badgeClass: 'text-emerald-300',
+        desc: '느긋한 속도 · 장애물 적음 · 아이템 듬뿍',
+        descClass: 'text-emerald-600',
+        baseSpeed: 13.5,        // 훨씬 편안한 시작 속도
+        maxSpeed: 23.0,         // 완만한 최고 속도
+        accel: 0.15,            // 아주 천천히 빨라짐
+        spacingBase: 28,        // 넓은 장애물 간격
+        spacingBonus: 12,
+        maxObstaclesPerRow: 1,  // 한 줄에 최대 1개 장애물 (2개 차선 안전!)
+        movingBusChance: 0.0,   // 마주 오는 버스 없음
+        movingBusDist: 99999,
+        powerupChance: 0.28,    // 헬멧·자석 등 파워업 자주 등장
+        hitboxMargin: 0.0       // 너그러운 충돌 판정
+    },
+    2: {
+        id: 2,
+        label: '2단계 보통',
+        badge: '⚡ 2단계 보통',
+        badgeClass: 'text-amber-300',
+        desc: '적당한 속도 · 균형 잡힌 장애물',
+        descClass: 'text-amber-600',
+        baseSpeed: 17.5,
+        maxSpeed: 32.0,
+        accel: 0.25,
+        spacingBase: 23,
+        spacingBonus: 11,
+        maxObstaclesPerRow: 2,  // 한 줄에 최대 2개 장애물 (1개 차선 이상 안전)
+        movingBusChance: 0.18,
+        movingBusDist: 380,
+        powerupChance: 0.21,
+        hitboxMargin: 0.08
+    },
+    3: {
+        id: 3,
+        label: '3단계 어려움',
+        badge: '🔥 3단계 어려움',
+        badgeClass: 'text-rose-300',
+        desc: '빠른 스피드 · 스릴 넘치는 장애물!',
+        descClass: 'text-rose-600',
+        baseSpeed: 22.0,
+        maxSpeed: 44.0,
+        accel: 0.40,
+        spacingBase: 19,
+        spacingBonus: 10,
+        maxObstaclesPerRow: 2,
+        movingBusChance: 0.35,
+        movingBusDist: 250,
+        powerupChance: 0.16,
+        hitboxMargin: 0.16
+    }
+};
+
+// 톰의 집 업그레이드 단계 데이터
+const HOUSE_LEVELS = [
+    { level: 1, name: 'Lv.1 아담한 오두막', emoji: '🏚️', mult: 1, nextCost: 30 },
+    { level: 2, name: 'Lv.2 포근한 전원주택', emoji: '🏡', mult: 2, nextCost: 80 },
+    { level: 3, name: 'Lv.3 멋진 2층 양옥', emoji: '🏠', mult: 3, nextCost: 150 },
+    { level: 4, name: 'Lv.4 럭셔리 풀빌라', emoji: '🏘️', mult: 4, nextCost: 300 },
+    { level: 5, name: 'Lv.5 황금빛 대저택', emoji: '🏰', mult: 5, nextCost: null }
+];
+
+// 게임 상태 관리 객체
+const GameState = {
+    mode: 'start', // 'start' | 'playing' | 'paused' | 'gameover'
+    previousModal: 'start',
+    difficulty: 1, // 기본 난이도: 1단계 (쉬움)
+    score: 0,
+    runGold: 0,
+    totalGold: 0,
+    bestScore: 0,
+    houseLevel: 1,
+    speed: DIFFICULTY_LEVELS[1].baseSpeed,
+    distance: 0,
+    soundEnabled: true,
+
+    // 플레이어 물리 상태
+    laneIndex: 1,      // 0: 왼쪽, 1: 중앙, 2: 오른쪽
+    playerX: 0,
+    playerY: 0,
+    velocityY: 0,
+    isJumping: false,
+    isSliding: false,
+    slideTimer: 0,
+    invincibleTimer: 0, // 헬멧 충돌 후 짧은 무적 시간
+
+    // 파워업 상태 (초 단위 남은 시간)
+    powerups: {
+        magnet: 0,
+        helmet: false,
+        double: 0
+    },
+
+    // 카메라 궤도 오프셋 (마우스 드래그 시점 조절용)
+    cameraOffsetYaw: 0,
+    cameraOffsetPitch: 0,
+    isDraggingCam: false,
+    lastMouseX: 0,
+    lastMouseY: 0,
+    shakeTimer: 0
+};
+
+// ----------------------------------------------------------------------------
+// 2. 로컬 저장소 관리 (try/catch 예외 처리)
+// ----------------------------------------------------------------------------
+function loadSaveData() {
+    try {
+        const raw = localStorage.getItem('tom_gold_run_3d_save');
+        if (raw) {
+            const data = JSON.parse(raw);
+            GameState.totalGold = Number(data.totalGold) || 0;
+            GameState.bestScore = Number(data.bestScore) || 0;
+            GameState.houseLevel = Math.min(5, Math.max(1, Number(data.houseLevel) || 1));
+            if ([1, 2, 3].includes(Number(data.difficulty))) {
+                GameState.difficulty = Number(data.difficulty);
+            }
+        }
+    } catch (e) {
+        console.warn('저장 데이터를 불러올 수 없습니다:', e);
+    }
+}
+
+function saveGameData() {
+    try {
+        const data = {
+            totalGold: GameState.totalGold,
+            bestScore: GameState.bestScore,
+            houseLevel: GameState.houseLevel,
+            difficulty: GameState.difficulty
+        };
+        localStorage.setItem('tom_gold_run_3d_save', JSON.stringify(data));
+    } catch (e) {
+        console.warn('데이터 저장 실패:', e);
+    }
+}
+
+// ----------------------------------------------------------------------------
+// 3. Tone.js 사운드 매니저 (외부 오디오 파일 없이 순수 신디사이저로 생성)
+// ----------------------------------------------------------------------------
+const SoundFX = {
+    initialized: false,
+    coinCombo: 0,
+    lastCoinTime: 0,
+    synth: null,
+    polySynth: null,
+    noiseSynth: null,
+
+    init() {
+        if (this.initialized) return;
+        try {
+            if (typeof Tone !== 'undefined') {
+                Tone.start();
+                this.synth = new Tone.Synth({
+                    oscillator: { type: 'triangle' },
+                    envelope: { attack: 0.005, decay: 0.12, sustain: 0.05, release: 0.18 }
+                }).toDestination();
+                this.synth.volume.value = -8;
+
+                this.polySynth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: 'sine' },
+                    envelope: { attack: 0.01, decay: 0.2, sustain: 0.1, release: 0.3 }
+                }).toDestination();
+                this.polySynth.volume.value = -10;
+
+                this.noiseSynth = new Tone.NoiseSynth({
+                    noise: { type: 'white' },
+                    envelope: { attack: 0.005, decay: 0.12, sustain: 0, release: 0.08 }
+                }).toDestination();
+                this.noiseSynth.volume.value = -16;
+
+                this.initialized = true;
+            }
+        } catch (e) {
+            console.warn('Tone.js 초기화 건너뜀:', e);
+        }
+    },
+
+    playCoin() {
+        if (!GameState.soundEnabled) return;
+        this.init();
+        try {
+            const now = performance.now();
+            if (now - this.lastCoinTime < 450) {
+                this.coinCombo = Math.min(this.coinCombo + 1, 8);
+            } else {
+                this.coinCombo = 0;
+            }
+            this.lastCoinTime = now;
+            const scale = ['C5', 'D5', 'E5', 'G5', 'A5', 'C6', 'D6', 'E6', 'G6'];
+            this.synth.triggerAttackRelease(scale[this.coinCombo], '16n');
+        } catch (e) {}
+    },
+
+    playLaneSwitch() {
+        if (!GameState.soundEnabled) return;
+        this.init();
+        try {
+            this.synth.triggerAttackRelease('E4', '32n');
+        } catch (e) {}
+    },
+
+    playJump() {
+        if (!GameState.soundEnabled) return;
+        this.init();
+        try {
+            const now = Tone.now();
+            this.synth.triggerAttackRelease('C4', '16n', now);
+            this.synth.triggerAttackRelease('G4', '16n', now + 0.05);
+        } catch (e) {}
+    },
+
+    playSlide() {
+        if (!GameState.soundEnabled) return;
+        this.init();
+        try {
+            this.noiseSynth.triggerAttackRelease('16n');
+        } catch (e) {}
+    },
+
+    playPowerup() {
+        if (!GameState.soundEnabled) return;
+        this.init();
+        try {
+            const now = Tone.now();
+            this.polySynth.triggerAttackRelease(['C5', 'E5', 'G5'], '8n', now);
+            this.polySynth.triggerAttackRelease(['E5', 'G5', 'C6'], '8n', now + 0.12);
+        } catch (e) {}
+    },
+
+    playShieldBreak() {
+        if (!GameState.soundEnabled) return;
+        this.init();
+        try {
+            const now = Tone.now();
+            this.noiseSynth.triggerAttackRelease('8n', now);
+            this.polySynth.triggerAttackRelease(['G4', 'D4'], '8n', now + 0.04);
+        } catch (e) {}
+    },
+
+    playCrash() {
+        if (!GameState.soundEnabled) return;
+        this.init();
+        try {
+            const now = Tone.now();
+            this.noiseSynth.triggerAttackRelease('4n', now);
+            this.polySynth.triggerAttackRelease(['C3', 'Eb3', 'Gb3'], '4n', now);
+        } catch (e) {}
+    },
+
+    playUpgrade() {
+        if (!GameState.soundEnabled) return;
+        this.init();
+        try {
+            const now = Tone.now();
+            this.polySynth.triggerAttackRelease(['C5', 'E5'], '16n', now);
+            this.polySynth.triggerAttackRelease(['D5', 'F#5'], '16n', now + 0.1);
+            this.polySynth.triggerAttackRelease(['G5', 'B5', 'D6'], '4n', now + 0.2);
+        } catch (e) {}
+    }
+};
+
+// ----------------------------------------------------------------------------
+// 4. Three.js 3D 씬, 렌더러, 조명, 오브젝트 풀 변수
+// ----------------------------------------------------------------------------
+let scene, camera, renderer, clock;
+let tomGroup, tomParts = {};      // 플레이어 캐릭터 (톰)
+let robberGroup, robberParts = {}; // 도둑 너구리 (로이)
+let helmetMesh, magnetAuraMesh;   // 파워업 부착 효과
+
+// 동적 엔티티 배열
+let roadSegments = [];
+let envProps = [];      // 도로 양옆 집, 나무, 가로등
+let clouds = [];
+let obstacles = [];     // 장애물 (버스, 낮은 바리케이드, 높은 간판)
+let collectibles = [];  // 금괴, 보물 금고, 아이템
+let particles = [];     // 파티클 효과 (금괴 반짝임, 먼지, 충돌)
+
+let nextSpawnZ = -35;   // 다음 패턴을 스폰할 Z 위치
+let robberRunOffset = 0;
+
+// 재사용 공용 머티리얼 (성능 최적화)
+const Materials = {};
+
+function initMaterials() {
+    Materials.gold = new THREE.MeshStandardMaterial({
+        color: 0xffd700,
+        metalness: 0.72,
+        roughness: 0.22,
+        emissive: 0x553300,
+        emissiveIntensity: 0.25
+    });
+    Materials.asphalt = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 });
+    Materials.sidewalk = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.8 });
+    Materials.grass = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.95 });
+    Materials.laneDash = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    Materials.redBarrier = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.45 });
+    Materials.whiteStripe = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 });
+    Materials.darkMetal = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.5 });
+    Materials.glass = new THREE.MeshStandardMaterial({ color: 0x93c5fd, roughness: 0.15, metalness: 0.6 });
+    Materials.tire = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9 });
+}
+
+// ----------------------------------------------------------------------------
+// 5. 3D 캐릭터 & 환경 모델 빌더 (외부 텍스처 없이 순수 도형 조합)
+// ----------------------------------------------------------------------------
+
+/**
+ * 귀여운 고양이 '톰' 3D 모델 생성
+ */
+function buildTomCharacter() {
+    const group = new THREE.Group();
+
+    const furGray = new THREE.MeshStandardMaterial({ color: 0x7c8a99, roughness: 0.65 });
+    const furLight = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.7 });
+    const innerEar = new THREE.MeshStandardMaterial({ color: 0xfda4af, roughness: 0.6 });
+    const eyeGreen = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.2 });
+    const pupilMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.1 });
+    const scarfMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.5 });
+    const shoeMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.4 });
+
+    // 몸통 피벗 (슬라이딩/기울기 애니메이션용)
+    const bodyPivot = new THREE.Group();
+    group.add(bodyPivot);
+
+    // 몸통
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 1.05, 14), furGray);
+    torso.position.y = 1.15;
+    torso.castShadow = true;
+    bodyPivot.add(torso);
+
+    // 하얀 배
+    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.37, 12, 12), furLight);
+    belly.scale.set(0.95, 1.25, 0.6);
+    belly.position.set(0, 1.12, -0.22);
+    bodyPivot.add(belly);
+
+    // 빨간 스카프 / 망토 포인트
+    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.1, 8, 16), scarfMat);
+    scarf.rotation.x = Math.PI / 2;
+    scarf.position.y = 1.66;
+    bodyPivot.add(scarf);
+
+    // 머리 그룹
+    const head = new THREE.Group();
+    head.position.set(0, 2.08, 0);
+    bodyPivot.add(head);
+
+    const headSphere = new THREE.Mesh(new THREE.SphereGeometry(0.54, 16, 16), furGray);
+    headSphere.scale.set(1.05, 0.96, 0.98);
+    headSphere.castShadow = true;
+    head.add(headSphere);
+
+    // 입 주변 (주둥이)
+    const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), furLight);
+    muzzle.scale.set(1.2, 0.85, 0.8);
+    muzzle.position.set(0, -0.1, -0.42);
+    head.add(muzzle);
+
+    // 분홍 코
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 10), innerEar);
+    nose.position.set(0, -0.02, -0.58);
+    head.add(nose);
+
+    // 눈 (앞쪽인 -Z 방향을 바라봄)
+    [-0.2, 0.2].forEach(ex => {
+        const eyeWhite = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), Materials.whiteStripe);
+        eyeWhite.position.set(ex, 0.1, -0.44);
+        head.add(eyeWhite);
+
+        const iris = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), eyeGreen);
+        iris.position.set(ex, 0.1, -0.53);
+        head.add(iris);
+
+        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), pupilMat);
+        pupil.position.set(ex, 0.1, -0.59);
+        head.add(pupil);
+    });
+
+    // 뾰족한 고양이 귀 2개
+    [-1, 1].forEach(side => {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.45, 4), furGray);
+        ear.position.set(side * 0.34, 0.52, 0);
+        ear.rotation.z = -side * 0.28;
+        ear.castShadow = true;
+        head.add(ear);
+
+        const earIn = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.28, 4), innerEar);
+        earIn.position.set(side * 0.34, 0.48, -0.06);
+        earIn.rotation.z = -side * 0.28;
+        head.add(earIn);
+    });
+
+    // 헬멧 파워업 메시 (평소에는 숨김)
+    helmetMesh = new THREE.Group();
+    const helmetDome = new THREE.Mesh(
+        new THREE.SphereGeometry(0.62, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.4, roughness: 0.2 })
+    );
+    helmetDome.position.y = 0.08;
+    helmetMesh.add(helmetDome);
+    const helmetStripe = new THREE.Mesh(
+        new THREE.BoxGeometry(0.16, 0.55, 1.2),
+        Materials.redBarrier
+    );
+    helmetStripe.position.set(0, 0.36, 0);
+    helmetMesh.add(helmetStripe);
+    helmetMesh.visible = false;
+    head.add(helmetMesh);
+
+    // 팔 (좌/우)
+    const leftArm = new THREE.Group();
+    leftArm.position.set(-0.52, 1.52, 0);
+    const lArmMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.11, 0.68, 10), furGray);
+    lArmMesh.position.y = -0.28;
+    lArmMesh.castShadow = true;
+    leftArm.add(lArmMesh);
+    bodyPivot.add(leftArm);
+
+    const rightArm = new THREE.Group();
+    rightArm.position.set(0.52, 1.52, 0);
+    const rArmMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.11, 0.68, 10), furGray);
+    rArmMesh.position.y = -0.28;
+    rArmMesh.castShadow = true;
+    rightArm.add(rArmMesh);
+    bodyPivot.add(rightArm);
+
+    // 다리 (좌/우) + 운동화
+    const leftLeg = new THREE.Group();
+    leftLeg.position.set(-0.22, 0.68, 0);
+    const lLegMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.58, 10), furGray);
+    lLegMesh.position.y = -0.28;
+    lLegMesh.castShadow = true;
+    const lShoe = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.44), shoeMat);
+    lShoe.position.set(0, -0.58, -0.07);
+    leftLeg.add(lLegMesh, lShoe);
+    bodyPivot.add(leftLeg);
+
+    const rightLeg = new THREE.Group();
+    rightLeg.position.set(0.22, 0.68, 0);
+    const rLegMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.58, 10), furGray);
+    rLegMesh.position.y = -0.28;
+    rLegMesh.castShadow = true;
+    const rShoe = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.44), shoeMat);
+    rShoe.position.set(0, -0.58, -0.07);
+    rightLeg.add(rLegMesh, rShoe);
+    bodyPivot.add(rightLeg);
+
+    // 꼬리 (뒤쪽 +Z 방향)
+    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.85, 8), furGray);
+    tail.position.set(0, 0.85, 0.55);
+    tail.rotation.x = 0.85;
+    bodyPivot.add(tail);
+
+    // 자석 오라 링 (자석 파워업 활성 시 표시)
+    magnetAuraMesh = new THREE.Mesh(
+        new THREE.TorusGeometry(1.15, 0.08, 10, 28),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 })
+    );
+    magnetAuraMesh.rotation.x = Math.PI / 2;
+    magnetAuraMesh.position.y = 1.1;
+    magnetAuraMesh.visible = false;
+    group.add(magnetAuraMesh);
+
+    tomParts = { bodyPivot, head, leftArm, rightArm, leftLeg, rightLeg, tail };
+    return group;
+}
+
+/**
+ * 도둑 너구리 '로이' 3D 모델 (앞에서 금괴 자루를 메고 도망가는 연출용)
+ */
+function buildRobberCharacter() {
+    const group = new THREE.Group();
+    const brownFur = new THREE.MeshStandardMaterial({ color: 0x6b4f3b, roughness: 0.75 });
+    const maskBlack = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
+    const stripeShirt = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 });
+    const sackMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.85 });
+
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.52, 1.1, 12), stripeShirt);
+    torso.position.y = 1.15;
+    torso.castShadow = true;
+    group.add(torso);
+
+    // 흰 줄무늬 띠
+    const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.5, 0.25, 12), Materials.whiteStripe);
+    stripe.position.y = 1.15;
+    group.add(stripe);
+
+    // 머리 + 도둑 안대
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.52, 14, 14), brownFur);
+    head.position.y = 2.05;
+    head.castShadow = true;
+    group.add(head);
+
+    const mask = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.24, 0.45), maskBlack);
+    mask.position.set(0, 2.08, -0.25);
+    group.add(mask);
+
+    // 등에 멘 거대한 금괴 자루
+    const sack = new THREE.Mesh(new THREE.DodecahedronGeometry(0.68, 1), sackMat);
+    sack.position.set(0, 1.65, 0.62);
+    sack.castShadow = true;
+    group.add(sack);
+
+    // 다리
+    const leftLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.7, 8), brownFur);
+    leftLeg.position.set(-0.22, 0.35, 0);
+    const rightLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.7, 8), brownFur);
+    rightLeg.position.set(0.22, 0.35, 0);
+    group.add(leftLeg, rightLeg);
+
+    // 너구리 줄무늬 꼬리
+    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.1, 0.9, 8), maskBlack);
+    tail.position.set(0, 0.8, 0.62);
+    tail.rotation.x = 0.75;
+    group.add(tail);
+
+    robberParts = { leftLeg, rightLeg, sack };
+    return group;
+}
+
+/**
+ * 무한 스크롤 도로 세그먼트 생성
+ */
+function createRoadSegment(zPos) {
+    const seg = new THREE.Group();
+    const segLen = 20;
+
+    // 아스팔트 도로 (너비 10.6)
+    const road = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.3, segLen), Materials.asphalt);
+    road.position.y = -0.15;
+    road.receiveShadow = true;
+    seg.add(road);
+
+    // 양옆 인도
+    [-6.8, 6.8].forEach(sx => {
+        const walk = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.45, segLen), Materials.sidewalk);
+        walk.position.set(sx, -0.08, 0);
+        walk.receiveShadow = true;
+        seg.add(walk);
+    });
+
+    // 양옆 넓은 잔디밭
+    [-22, 22].forEach(gx => {
+        const grass = new THREE.Mesh(new THREE.PlaneGeometry(28, segLen), Materials.grass);
+        grass.rotation.x = -Math.PI / 2;
+        grass.position.set(gx, -0.05, 0);
+        grass.receiveShadow = true;
+        seg.add(grass);
+    });
+
+    // 차선 점선 (-1.5, +1.5 위치)
+    [-1.5, 1.5].forEach(lx => {
+        for (let dz = -7; dz <= 7; dz += 6.5) {
+            const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 3.0), Materials.laneDash);
+            dash.rotation.x = -Math.PI / 2;
+            dash.position.set(lx, 0.02, dz);
+            seg.add(dash);
+        }
+    });
+
+    seg.position.z = zPos;
+    scene.add(seg);
+    return seg;
+}
+
+/**
+ * 도로 양옆 알록달록한 마을 집, 나무, 가로등 생성
+ */
+function createSideProp(side, zPos) {
+    const prop = new THREE.Group();
+    const xBase = side * (11.5 + Math.random() * 2.5);
+
+    const rand = Math.random();
+    if (rand < 0.58) {
+        // 아기자기한 마을 집
+        const wallColors = [0xfef08a, 0xfecdd3, 0xbae6fd, 0xd9f99d, 0xfed7aa, 0xe9d5ff];
+        const roofColors = [0xef4444, 0x2563eb, 0xd97706, 0x059669, 0x9333ea];
+        const w = 4.2 + Math.random() * 1.8;
+        const h = 3.8 + Math.random() * 2.5;
+        const d = 4.8 + Math.random() * 1.6;
+
+        const wall = new THREE.Mesh(
+            new THREE.BoxGeometry(w, h, d),
+            new THREE.MeshStandardMaterial({ color: wallColors[Math.floor(Math.random() * wallColors.length)], roughness: 0.8 })
+        );
+        wall.position.y = h / 2;
+        wall.castShadow = true;
+        wall.receiveShadow = true;
+        prop.add(wall);
+
+        const roof = new THREE.Mesh(
+            new THREE.ConeGeometry(Math.max(w, d) * 0.78, 2.5, 4),
+            new THREE.MeshStandardMaterial({ color: roofColors[Math.floor(Math.random() * roofColors.length)], roughness: 0.6 })
+        );
+        roof.position.y = h + 1.22;
+        roof.rotation.y = Math.PI / 4;
+        roof.castShadow = true;
+        prop.add(roof);
+
+        // 창문
+        const win = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.1, 1.1), Materials.glass);
+        win.position.set(-side * (w / 2 + 0.02), h * 0.6, 0);
+        prop.add(win);
+
+    } else {
+        // 몽글몽글한 나무
+        const trunk = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.32, 0.45, 2.6, 8),
+            new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 })
+        );
+        trunk.position.y = 1.3;
+        trunk.castShadow = true;
+        prop.add(trunk);
+
+        const leafColor = Math.random() > 0.5 ? 0x22c55e : 0x16a34a;
+        const foliage = new THREE.Mesh(
+            new THREE.DodecahedronGeometry(1.75, 1),
+            new THREE.MeshStandardMaterial({ color: leafColor, roughness: 0.85 })
+        );
+        foliage.position.y = 3.3;
+        foliage.castShadow = true;
+        prop.add(foliage);
+    }
+
+    // 도로변 가로등 추가
+    if (Math.random() > 0.4) {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 5.2, 8), Materials.darkMetal);
+        pole.position.set(-side * 4.4, 2.6, 0);
+        const lamp = new THREE.Mesh(
+            new THREE.SphereGeometry(0.32, 8, 8),
+            new THREE.MeshBasicMaterial({ color: 0xfef9c3 })
+        );
+        lamp.position.set(-side * 4.0, 5.1, 0);
+        prop.add(pole, lamp);
+    }
+
+    prop.position.set(xBase, 0, zPos);
+    scene.add(prop);
+    return prop;
+}
+
+/**
+ * 하늘 위 둥실둥실 구름 생성
+ */
+function createCloud(zPos) {
+    const cloud = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
+    for (let i = 0; i < 3; i++) {
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(1.6 + Math.random() * 1.1, 10, 10), mat);
+        puff.position.set((i - 1) * 1.8, Math.random() * 0.5, Math.random() * 0.6);
+        cloud.add(puff);
+    }
+    cloud.position.set((Math.random() - 0.5) * 65, 18 + Math.random() * 8, zPos);
+    scene.add(cloud);
+    return cloud;
+}
+
+// ----------------------------------------------------------------------------
+// 6. 장애물 & 아이템 스폰 시스템
+// ----------------------------------------------------------------------------
+
+/**
+ * 장애물 생성 (type: 'low' 점프 회피 | 'high' 슬라이딩 회피 | 'bus' 차선 이동 회피)
+ */
+function spawnObstacle(laneIdx, zPos, type) {
+    const group = new THREE.Group();
+    const laneX = LANES[laneIdx];
+    let hitData = { type, lane: laneIdx, halfW: 1.0, halfD: 0.8, minY: 0, maxY: 1.4, movingSpeed: 0 };
+
+    if (type === 'low') {
+        // 낮은 공사장 바리케이드 (점프로 넘기 가능)
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.55, 0.32), Materials.redBarrier);
+        bar.position.y = 1.05;
+        bar.castShadow = true;
+        group.add(bar);
+
+        // 흰색 사선 느낌의 포인트 띠
+        [-0.65, 0, 0.65].forEach(sx => {
+            const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.57, 0.35), Materials.whiteStripe);
+            stripe.position.set(sx, 1.05, 0);
+            group.add(stripe);
+        });
+
+        [-0.95, 0.95].forEach(px => {
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.2, 8), Materials.darkMetal);
+            leg.position.set(px, 0.6, 0);
+            group.add(leg);
+        });
+
+        hitData = { type: 'low', lane: laneIdx, halfW: 1.1, halfD: 0.45, minY: 0, maxY: 1.32, movingSpeed: 0 };
+
+    } else if (type === 'high') {
+        // 높은 도로 표지판 (아래로 슬라이딩 통과 가능)
+        const board = new THREE.Mesh(
+            new THREE.BoxGeometry(2.5, 1.15, 0.35),
+            new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4 })
+        );
+        board.position.y = 2.45;
+        board.castShadow = true;
+        group.add(board);
+
+        // 화살표 표시판 (아래로 구르기 힌트)
+        const hint = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.25, 0.38), Materials.laneDash);
+        hint.position.y = 2.45;
+        group.add(hint);
+
+        [-1.12, 1.12].forEach(px => {
+            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 2.9, 8), Materials.darkMetal);
+            post.position.set(px, 1.45, 0);
+            post.castShadow = true;
+            group.add(post);
+        });
+
+        hitData = { type: 'high', lane: laneIdx, halfW: 1.1, halfD: 0.45, minY: 1.55, maxY: 3.3, movingSpeed: 0 };
+
+    } else if (type === 'bus') {
+        // 커다란 도시 버스 / 택배 트럭 (피해야 함)
+        const busColors = [0xf59e0b, 0xef4444, 0x3b82f6, 0x10b981];
+        const color = busColors[Math.floor(Math.random() * busColors.length)];
+        const busLen = 6.2;
+
+        const body = new THREE.Mesh(
+            new THREE.BoxGeometry(2.35, 2.65, busLen),
+            new THREE.MeshStandardMaterial({ color, roughness: 0.38, metalness: 0.15 })
+        );
+        body.position.y = 1.65;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        group.add(body);
+
+        // 앞유리 (플레이어를 향해 +Z 방향)
+        const windshield = new THREE.Mesh(new THREE.BoxGeometry(2.05, 1.05, 0.12), Materials.glass);
+        windshield.position.set(0, 2.15, busLen / 2 + 0.02);
+        group.add(windshield);
+
+        // 헤드라이트 2개
+        [-0.75, 0.75].forEach(hx => {
+            const light = new THREE.Mesh(
+                new THREE.SphereGeometry(0.2, 8, 8),
+                new THREE.MeshBasicMaterial({ color: 0xfef08a })
+            );
+            light.position.set(hx, 0.95, busLen / 2 + 0.04);
+            group.add(light);
+        });
+
+        // 바퀴 4개
+        [-1.18, 1.18].forEach(wx => {
+            [-1.9, 1.9].forEach(wz => {
+                const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.28, 12), Materials.tire);
+                wheel.rotation.z = Math.PI / 2;
+                wheel.position.set(wx, 0.45, wz);
+                group.add(wheel);
+            });
+        });
+        // 일정 점수 이후에는 마주 오는 이동 버스 등장! (난이도 설정 반영)
+        const diffCfg = getDifficultyConfig();
+        const isMoving = GameState.distance > diffCfg.movingBusDist && Math.random() < diffCfg.movingBusChance;
+        hitData = {
+            type: 'bus',
+            lane: laneIdx,
+            halfW: 1.08,
+            halfD: busLen / 2 - 0.2,
+            minY: 0,
+            maxY: 3.1,
+            movingSpeed: isMoving ? 7.5 : 0
+        };
+    }
+
+    group.position.set(laneX, 0, zPos);
+    scene.add(group);
+    obstacles.push({ mesh: group, ...hitData });
+}
+
+/**
+ * 수집 아이템 생성 ('gold' 금괴 | 'vault' 보물 금고 | 'magnet' 자석 | 'helmet' 헬멧 | 'double' 2배)
+ */
+function spawnCollectible(laneIdx, zPos, yPos, type = 'gold') {
+    const group = new THREE.Group();
+    const laneX = LANES[laneIdx];
+
+    if (type === 'gold') {
+        // 반짝이는 3D 사다리꼴 금괴
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.42, 0.52), Materials.gold);
+        bar.rotation.y = 0.4;
+        bar.castShadow = true;
+        group.add(bar);
+    } else if (type === 'vault') {
+        // 보너스 금괴 상자 (+10 금괴)
+        const box = new THREE.Mesh(
+            new THREE.BoxGeometry(1.1, 1.1, 1.1),
+            new THREE.MeshStandardMaterial({ color: 0x9333ea, metalness: 0.5, roughness: 0.3 })
+        );
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.25, 1.16), Materials.gold);
+        group.add(box, trim);
+    } else if (type === 'magnet') {
+        // U자형 자석 아이콘 모델
+        const uRing = new THREE.Mesh(
+            new THREE.TorusGeometry(0.45, 0.16, 10, 18, Math.PI),
+            Materials.redBarrier
+        );
+        const tipL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.25, 0.32), Materials.whiteStripe);
+        tipL.position.set(-0.45, -0.1, 0);
+        const tipR = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.25, 0.32), Materials.whiteStripe);
+        tipR.position.set(0.45, -0.1, 0);
+        group.add(uRing, tipL, tipR);
+    } else if (type === 'helmet') {
+        // 보호 헬멧 파워업
+        const dome = new THREE.Mesh(
+            new THREE.SphereGeometry(0.52, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.65),
+            new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.5, roughness: 0.2 })
+        );
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.48, 0.95), Materials.redBarrier);
+        stripe.position.y = 0.25;
+        group.add(dome, stripe);
+    } else if (type === 'double') {
+        // 2X 황금 별 파워업
+        const star = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.55, 0),
+            new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.5, metalness: 0.6, roughness: 0.2 })
+        );
+        group.add(star);
+    }
+
+    group.position.set(laneX, yPos, zPos);
+    scene.add(group);
+    collectibles.push({
+        mesh: group,
+        type,
+        baseY: yPos,
+        phase: Math.random() * Math.PI * 2,
+        collected: false
+    });
+}
+
+/**
+ * 공정하고 재미있는 도로 패턴 생성 (난이도별 장애물 밀도 및 간격 적용)
+ */
+function spawnNextPattern() {
+    const diffCfg = getDifficultyConfig();
+    const z = nextSpawnZ;
+    // 속도와 난이도에 비례해 장애물 간격을 여유롭게 조정
+    const spacing = diffCfg.spacingBase + Math.min(diffCfg.spacingBonus, (GameState.speed - diffCfg.baseSpeed) * 0.45);
+
+    // 3개 차선 중 반드시 1개 이상 안전/통과 가능하도록 배치
+    const lanes = [0, 1, 2];
+    const openLane = lanes[Math.floor(Math.random() * 3)];
+
+    // 장애물을 배치할 후보 차선 선정 (1단계는 최대 1개 차선에만 배치)
+    const candidateLanes = lanes.filter(l => l !== openLane);
+    let obstacleLanes = candidateLanes;
+    if (diffCfg.maxObstaclesPerRow === 1) {
+        // 1단계(쉬움): 후보 중 1개 차선에만 장애물 배치 -> 2개 차선이 안전!
+        obstacleLanes = [candidateLanes[Math.floor(Math.random() * candidateLanes.length)]];
+    }
+
+    obstacleLanes.forEach(lane => {
+        const r = Math.random();
+        if (r < (diffCfg.id === 1 ? 0.25 : 0.34)) {
+            spawnObstacle(lane, z, 'bus');
+        } else if (r < 0.65) {
+            spawnObstacle(lane, z, 'low');
+            // 낮은 장애물 위로 점프 유도 금괴 아치 배치
+            if (Math.random() < 0.65) {
+                spawnCollectible(lane, z + 3.2, 1.3, 'gold');
+                spawnCollectible(lane, z, 2.75, 'gold');
+                spawnCollectible(lane, z - 3.2, 1.3, 'gold');
+            }
+        } else if (r < 0.92) {
+            spawnObstacle(lane, z, 'high');
+            // 높은 표지판 아래로 슬라이딩 유도 금괴 배치
+            if (Math.random() < 0.65) {
+                spawnCollectible(lane, z + 2.5, 0.75, 'gold');
+                spawnCollectible(lane, z, 0.75, 'gold');
+                spawnCollectible(lane, z - 2.5, 0.75, 'gold');
+            }
+        }
+    });
+
+    // 열려있는 안전 차선에 금괴 줄 또는 특수 아이템 배치
+    const goldCount = 4 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < goldCount; i++) {
+        spawnCollectible(openLane, z + 5 - i * 2.4, 0.95, 'gold');
+    }
+
+    // 난이도별 확률로 파워업(자석, 헬멧, 2배, 보물금고) 스폰
+    const pRand = Math.random();
+    if (pRand < diffCfg.powerupChance) {
+        const powerTypes = ['magnet', 'helmet', 'double', 'vault'];
+        const chosen = powerTypes[Math.floor(Math.random() * powerTypes.length)];
+        spawnCollectible(openLane, z - 10, 1.35, chosen);
+    }
+
+    nextSpawnZ -= spacing;
+}
+
+// ----------------------------------------------------------------------------
+// 7. 파티클 이펙트 시스템
+// ----------------------------------------------------------------------------
+function emitParticles(pos, colorHex, count = 10, spread = 4.5) {
+    const geom = new THREE.OctahedronGeometry(0.16, 0);
+    const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+
+    for (let i = 0; i < count; i++) {
+        const mesh = new THREE.Mesh(geom, mat);
+        mesh.position.copy(pos);
+        scene.add(mesh);
+
+        particles.push({
+            mesh,
+            vx: (Math.random() - 0.5) * spread,
+            vy: Math.random() * spread * 0.8 + 1.5,
+            vz: (Math.random() - 0.5) * spread,
+            life: 0.45 + Math.random() * 0.25,
+            maxLife: 0.7
+        });
+    }
+}
+
+// ----------------------------------------------------------------------------
+// 8. 씬 초기화 및 리사이즈 처리
+// ----------------------------------------------------------------------------
+function initThreeScene() {
+    const canvas = document.getElementById('game-canvas');
+    const stage = document.getElementById('game-stage');
+
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x7dd3fc);
+    scene.fog = new THREE.Fog(0x7dd3fc, 48, 128);
+
+    camera = new THREE.PerspectiveCamera(62, stage.clientWidth / stage.clientHeight, 0.1, 180);
+    camera.position.set(0, 5.2, 8.6);
+
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(stage.clientWidth, stage.clientHeight, false);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    clock = new THREE.Clock();
+    initMaterials();
+
+    // 조명 설정 (따뜻한 태양광 + 부드러운 반구광)
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x4ade80, 0.82);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.95);
+    dirLight.position.set(16, 28, 14);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 1024;
+    dirLight.shadow.mapSize.height = 1024;
+    dirLight.shadow.camera.near = 2;
+    dirLight.shadow.camera.far = 90;
+    const d = 22;
+    dirLight.shadow.camera.left = -d;
+    dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d;
+    dirLight.shadow.camera.bottom = -d;
+    scene.add(dirLight);
+
+    // 무한 도로 세그먼트 생성 (총 8개, 총 길이 160)
+    for (let i = 0; i < 8; i++) {
+        roadSegments.push(createRoadSegment(10 - i * 20));
+    }
+
+    // 도로 양옆 마을 오브젝트 생성
+    for (let z = 10; z >= -140; z -= 10) {
+        envProps.push(createSideProp(-1, z));
+        envProps.push(createSideProp(1, z));
+    }
+
+    // 하늘 구름 생성
+    for (let i = 0; i < 14; i++) {
+        clouds.push(createCloud(10 - i * 11));
+    }
+
+    // 톰 & 도둑 너구리 캐릭터 생성
+    tomGroup = buildTomCharacter();
+    scene.add(tomGroup);
+
+    robberGroup = buildRobberCharacter();
+    robberGroup.position.set(0, 0, -10);
+    scene.add(robberGroup);
+
+    // 반응형 캔버스 리사이즈 리스너
+    window.addEventListener('resize', handleResize);
+}
+
+function handleResize() {
+    if (!renderer || !camera) return;
+    const stage = document.getElementById('game-stage');
+    const w = stage.clientWidth;
+    const h = stage.clientHeight;
+    if (w > 0 && h > 0) {
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h, false);
+    }
+}
+
+// ----------------------------------------------------------------------------
+// 9. 게임 플레이 액션 및 상태 전환
+// ----------------------------------------------------------------------------
+function resetWorldEntities() {
+    obstacles.forEach(o => scene.remove(o.mesh));
+    obstacles = [];
+
+    collectibles.forEach(c => scene.remove(c.mesh));
+    collectibles = [];
+
+    particles.forEach(p => scene.remove(p.mesh));
+    particles = [];
+
+    nextSpawnZ = -34;
+    for (let i = 0; i < 6; i++) {
+        spawnNextPattern();
+    }
+}
+
+function startNewRun() {
+    SoundFX.init();
+    const diffCfg = getDifficultyConfig();
+    GameState.mode = 'playing';
+    GameState.score = 0;
+    GameState.runGold = 0;
+    GameState.speed = diffCfg.baseSpeed;
+    GameState.distance = 0;
+
+    GameState.laneIndex = 1;
+    GameState.playerX = 0;
+    GameState.playerY = 0;
+    GameState.velocityY = 0;
+    GameState.isJumping = false;
+    GameState.isSliding = false;
+    GameState.slideTimer = 0;
+    GameState.invincibleTimer = 0;
+    GameState.shakeTimer = 0;
+
+    GameState.powerups = { magnet: 0, helmet: false, double: 0 };
+    helmetMesh.visible = false;
+    magnetAuraMesh.visible = false;
+
+    tomGroup.position.set(0, 0, 0);
+    tomParts.bodyPivot.rotation.set(0, 0, 0);
+    tomParts.bodyPivot.scale.set(1, 1, 1);
+
+    // 시작 시 도둑 너구리가 눈앞에서 도망치는 연출
+    robberRunOffset = -11;
+    robberGroup.visible = true;
+    robberGroup.position.set(0, 0, robberRunOffset);
+
+    resetWorldEntities();
+    hideAllModals();
+    updateHUD();
+    showToast(`🏃 ${diffCfg.badge} 출발! 도둑 너구리를 잡아라!`);
+}
+
+function moveLane(dir) {
+    if (GameState.mode !== 'playing') return;
+    const nextIdx = Math.max(0, Math.min(2, GameState.laneIndex + dir));
+    if (nextIdx !== GameState.laneIndex) {
+        GameState.laneIndex = nextIdx;
+        SoundFX.playLaneSwitch();
+    }
+}
+
+function triggerJump() {
+    if (GameState.mode !== 'playing') return;
+    if (!GameState.isJumping) {
+        GameState.isJumping = true;
+        GameState.isSliding = false;
+        GameState.slideTimer = 0;
+        GameState.velocityY = JUMP_VELOCITY;
+        SoundFX.playJump();
+        emitParticles(new THREE.Vector3(GameState.playerX, 0.2, 0), 0xf8fafc, 7, 3.0);
+    }
+}
+
+function triggerSlide() {
+    if (GameState.mode !== 'playing') return;
+    if (GameState.isJumping) {
+        // 공중에서 아래 입력 시 빠르게 착지 후 슬라이딩!
+        GameState.velocityY = FAST_FALL_VELOCITY;
+        GameState.isSliding = true;
+        GameState.slideTimer = SLIDE_DURATION;
+        SoundFX.playSlide();
+    } else if (!GameState.isSliding) {
+        GameState.isSliding = true;
+        GameState.slideTimer = SLIDE_DURATION;
+        SoundFX.playSlide();
+        emitParticles(new THREE.Vector3(GameState.playerX, 0.15, 0.3), 0xe2e8f0, 6, 2.6);
+    }
+}
+
+function handleCrash(obstacleObj) {
+    // 헬멧 보호막이 있을 경우 1회 방어!
+    if (GameState.powerups.helmet) {
+        GameState.powerups.helmet = false;
+        helmetMesh.visible = false;
+        GameState.invincibleTimer = 1.6;
+        GameState.shakeTimer = 0.35;
+
+        // 부딪힌 장애물 제거 및 폭발 이펙트
+        scene.remove(obstacleObj.mesh);
+        const idx = obstacles.indexOf(obstacleObj);
+        if (idx > -1) obstacles.splice(idx, 1);
+
+        SoundFX.playShieldBreak();
+        emitParticles(new THREE.Vector3(GameState.playerX, 1.3, -1), 0xfacc15, 18, 7.5);
+        showToast("⛑️ 헬멧이 충격을 막아냈어요!");
+        updateHUD();
+        return;
+    }
+
+    // 게임 오버 처리
+    GameState.mode = 'gameover';
+    GameState.shakeTimer = 0.45;
+    SoundFX.playCrash();
+    emitParticles(new THREE.Vector3(GameState.playerX, 1.4, -0.5), 0xef4444, 22, 8.0);
+
+    const finalScore = Math.floor(GameState.score);
+    GameState.totalGold += GameState.runGold;
+    const isNewRecord = finalScore > GameState.bestScore;
+    if (isNewRecord) {
+        GameState.bestScore = finalScore;
+    }
+    saveGameData();
+
+    // 게임오버 패널 갱신
+    document.getElementById('go-score').textContent = finalScore.toLocaleString();
+    document.getElementById('go-gold').textContent = `+${GameState.runGold.toLocaleString()}`;
+    document.getElementById('go-best').textContent = GameState.bestScore.toLocaleString();
+    document.getElementById('gameover-subtitle').textContent = isNewRecord
+        ? "🎉 와우! 새로운 최고 기록을 달성했어요!"
+        : "도둑 너구리가 도망쳤지만 금괴는 안전하게 챙겼어요!";
+
+    showModal('panel-gameover');
+}
+
+// ----------------------------------------------------------------------------
+// 10. 메인 게임 루프 (물리, 충돌, 애니메이션, 렌더링)
+// ----------------------------------------------------------------------------
+function animate() {
+    requestAnimationFrame(animate);
+
+    const dt = Math.min(clock.getDelta(), 0.05); // 탭 전환 등 큰 델타 방지
+    const elapsed = clock.elapsedTime;
+
+    if (GameState.mode === 'playing') {
+        updatePlayingState(dt, elapsed);
+    } else if (GameState.mode === 'start') {
+        // 시작 화면에서 톰이 귀엽게 대기 애니메이션
+        tomGroup.position.set(0, Math.abs(Math.sin(elapsed * 3.5)) * 0.15, 0);
+        tomParts.bodyPivot.rotation.set(0, Math.sin(elapsed * 1.5) * 0.25, 0);
+        tomParts.tail.rotation.z = Math.sin(elapsed * 6) * 0.35;
+        robberGroup.position.set(Math.sin(elapsed * 2) * 2.2, 0, -10);
+        robberParts.leftLeg.rotation.x = Math.sin(elapsed * 10) * 0.5;
+        robberParts.rightLeg.rotation.x = -Math.sin(elapsed * 10) * 0.5;
+    }
+
+    updateParticles(dt);
+    updateCamera(dt);
+
+    renderer.render(scene, camera);
+}
+
+function updatePlayingState(dt, elapsed) {
+    const diffCfg = getDifficultyConfig();
+
+    // 1. 속도 및 점수 업데이트 (난이도별 속도/가속도 적용)
+    GameState.speed = Math.min(diffCfg.maxSpeed, GameState.speed + diffCfg.accel * dt);
+    const moveZ = GameState.speed * dt;
+    GameState.distance += moveZ;
+
+    const currentMult = getActiveMultiplier();
+    GameState.score += moveZ * 1.2 * currentMult;
+
+    // 2. 파워업 타이머 감소
+    if (GameState.powerups.magnet > 0) {
+        GameState.powerups.magnet = Math.max(0, GameState.powerups.magnet - dt);
+        magnetAuraMesh.visible = GameState.powerups.magnet > 0;
+        magnetAuraMesh.rotation.z += dt * 4.5;
+    }
+    if (GameState.powerups.double > 0) {
+        GameState.powerups.double = Math.max(0, GameState.powerups.double - dt);
+    }
+    if (GameState.invincibleTimer > 0) {
+        GameState.invincibleTimer = Math.max(0, GameState.invincibleTimer - dt);
+        tomGroup.visible = Math.floor(GameState.invincibleTimer * 18) % 2 === 0;
+    } else {
+        tomGroup.visible = true;
+    }
+
+    // 3. 플레이어 좌우 이동 (부드러운 보간 + 차체 기울기)
+    const targetX = LANES[GameState.laneIndex];
+    const dx = targetX - GameState.playerX;
+    GameState.playerX += dx * Math.min(1, dt * 15);
+    tomGroup.position.x = GameState.playerX;
+
+    // 4. 점프 & 중력 처리
+    if (GameState.isJumping) {
+        GameState.velocityY += GRAVITY * dt;
+        GameState.playerY += GameState.velocityY * dt;
+        if (GameState.playerY <= 0) {
+            GameState.playerY = 0;
+            GameState.velocityY = 0;
+            GameState.isJumping = false;
+            emitParticles(new THREE.Vector3(GameState.playerX, 0.15, 0), 0xf1f5f9, 5, 2.2);
+        }
+    }
+    tomGroup.position.y = GameState.playerY;
+
+    // 5. 슬라이딩 타이머 & 톰 달리기 애니메이션
+    if (GameState.isSliding) {
+        GameState.slideTimer -= dt;
+        if (GameState.slideTimer <= 0) {
+            GameState.isSliding = false;
+        }
+    }
+
+    const runFreq = GameState.speed * 0.52;
+    if (GameState.isSliding && !GameState.isJumping) {
+        // 납작하게 구르는 자세
+        tomParts.bodyPivot.scale.y = THREE.MathUtils.lerp(tomParts.bodyPivot.scale.y, 0.48, dt * 18);
+        tomParts.bodyPivot.rotation.x = THREE.MathUtils.lerp(tomParts.bodyPivot.rotation.x, -0.55, dt * 18);
+    } else {
+        tomParts.bodyPivot.scale.y = THREE.MathUtils.lerp(tomParts.bodyPivot.scale.y, 1.0, dt * 15);
+        tomParts.bodyPivot.rotation.x = THREE.MathUtils.lerp(tomParts.bodyPivot.rotation.x, GameState.isJumping ? 0.18 : 0.1, dt * 12);
+    }
+    // 좌우 이동 시 역동적으로 몸 기울이기
+    tomParts.bodyPivot.rotation.z = THREE.MathUtils.clamp(-dx * 0.14, -0.35, 0.35);
+
+    // 팔다리 스윙
+    const swing = GameState.isJumping ? 0.65 : Math.sin(elapsed * runFreq) * 0.85;
+    tomParts.leftLeg.rotation.x = swing;
+    tomParts.rightLeg.rotation.x = -swing;
+    tomParts.leftArm.rotation.x = -swing * 0.85;
+    tomParts.rightArm.rotation.x = swing * 0.85;
+    tomParts.tail.rotation.z = Math.sin(elapsed * 9) * 0.4;
+
+    // 6. 초반 도둑 너구리 앞질러 도망가는 연출
+    if (robberGroup.visible) {
+        robberRunOffset -= dt * 6.5;
+        robberGroup.position.z = robberRunOffset;
+        robberGroup.position.x = Math.sin(elapsed * 3.5) * 2.5;
+        robberParts.leftLeg.rotation.x = Math.sin(elapsed * 16) * 0.8;
+        robberParts.rightLeg.rotation.x = -Math.sin(elapsed * 16) * 0.8;
+        if (robberRunOffset < -95) {
+            robberGroup.visible = false;
+        }
+    }
+
+    // 7. 도로, 마을 오브젝트, 구름 무한 스크롤
+    roadSegments.forEach(seg => {
+        seg.position.z += moveZ;
+        if (seg.position.z > 24) seg.position.z -= 160;
+    });
+
+    envProps.forEach(prop => {
+        prop.position.z += moveZ;
+        if (prop.position.z > 22) prop.position.z -= 150;
+    });
+
+    clouds.forEach(c => {
+        c.position.z += moveZ * 0.25;
+        if (c.position.z > 25) c.position.z -= 154;
+    });
+
+    // 8. 신규 장애물/금괴 패턴 스폰
+    nextSpawnZ += moveZ;
+    while (nextSpawnZ > -115) {
+        spawnNextPattern();
+    }
+
+    // 플레이어 충돌 박스 높이 계산 (슬라이딩 시 낮아짐)
+    const pMinY = GameState.playerY + 0.1;
+    const pMaxY = GameState.playerY + (GameState.isSliding && !GameState.isJumping ? 1.05 : 2.25);
+
+    // 9. 장애물 이동 & 충돌 판정
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+        const obs = obstacles[i];
+        obs.mesh.position.z += moveZ + obs.movingSpeed * dt;
+
+        // 화면 뒤로 지나간 장애물 제거
+        if (obs.mesh.position.z > 14) {
+            scene.remove(obs.mesh);
+            obstacles.splice(i, 1);
+            continue;
+        }
+
+        // 무적 상태가 아닐 때 충돌 검사 (난이도별 너그러운 히트박스 적용)
+        if (GameState.invincibleTimer <= 0) {
+            const dz = Math.abs(obs.mesh.position.z - 0);
+            const dxObs = Math.abs(obs.mesh.position.x - GameState.playerX);
+
+            if (dz < obs.halfD + 0.25 && dxObs < obs.halfW + diffCfg.hitboxMargin) {
+                const overlapY = pMaxY > obs.minY + 0.16 && pMinY < obs.maxY - 0.16;
+                if (overlapY) {
+                    handleCrash(obs);
+                    if (GameState.mode !== 'playing') return;
+                }
+            }
+        }
+    }
+
+    // 10. 금괴 및 파워업 수집 처리
+    const magnetActive = GameState.powerups.magnet > 0;
+    for (let i = collectibles.length - 1; i >= 0; i--) {
+        const col = collectibles[i];
+        col.mesh.position.z += moveZ;
+        col.mesh.rotation.y += dt * 3.2;
+        col.mesh.position.y = col.baseY + Math.sin(elapsed * 4.5 + col.phase) * 0.16;
+
+        // 자석 활성화 시 주변 금괴 강력하게 끌어당김
+        if (magnetActive && col.type === 'gold') {
+            const distToTom = col.mesh.position.distanceTo(new THREE.Vector3(GameState.playerX, GameState.playerY + 1.1, 0));
+            if (distToTom < 14.5) {
+                col.mesh.position.x = THREE.MathUtils.lerp(col.mesh.position.x, GameState.playerX, dt * 12);
+                col.mesh.position.y = THREE.MathUtils.lerp(col.mesh.position.y, GameState.playerY + 1.1, dt * 12);
+                col.mesh.position.z = THREE.MathUtils.lerp(col.mesh.position.z, 0, dt * 12);
+            }
+        }
+
+        // 화면 뒤로 벗어나면 삭제
+        if (col.mesh.position.z > 12) {
+            scene.remove(col.mesh);
+            collectibles.splice(i, 1);
+            continue;
+        }
+
+        // 수집 충돌 체크
+        const dist = col.mesh.position.distanceTo(new THREE.Vector3(GameState.playerX, GameState.playerY + 1.1, 0));
+        if (dist < 1.55) {
+            collectItem(col);
+            scene.remove(col.mesh);
+            collectibles.splice(i, 1);
+        }
+    }
+
+    updateHUD();
+}
+
+/**
+ * 아이템 획득 효과 처리
+ */
+function collectItem(col) {
+    const pos = col.mesh.position.clone();
+    const goldGainMult = GameState.powerups.double > 0 ? 2 : 1;
+
+    if (col.type === 'gold') {
+        GameState.runGold += 1 * goldGainMult;
+        GameState.score += 10 * getActiveMultiplier();
+        SoundFX.playCoin();
+        emitParticles(pos, 0xfde047, 5, 3.2);
+    } else if (col.type === 'vault') {
+        const bonus = 10 * goldGainMult;
+        GameState.runGold += bonus;
+        GameState.score += 120 * getActiveMultiplier();
+        SoundFX.playPowerup();
+        emitParticles(pos, 0xc084fc, 16, 6.5);
+        showToast(`💎 보물 금고 발견! 금괴 +${bonus}!`);
+    } else if (col.type === 'magnet') {
+        GameState.powerups.magnet = 10.0;
+        magnetAuraMesh.visible = true;
+        SoundFX.playPowerup();
+        emitParticles(pos, 0x38bdf8, 14, 5.5);
+        showToast("🧲 자석 파워! 금괴가 몰려옵니다!");
+    } else if (col.type === 'helmet') {
+        GameState.powerups.helmet = true;
+        helmetMesh.visible = true;
+        SoundFX.playPowerup();
+        emitParticles(pos, 0xfacc15, 14, 5.5);
+        showToast("⛑️ 안전 헬멧 장착! 1회 충돌 방어!");
+    } else if (col.type === 'double') {
+        GameState.powerups.double = 10.0;
+        SoundFX.playPowerup();
+        emitParticles(pos, 0x38bdf8, 14, 5.5);
+        showToast("⚡ 2배 부스터! 금괴와 점수가 2배!");
+    }
+}
+
+function updateParticles(dt) {
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life -= dt;
+        if (p.life <= 0) {
+            scene.remove(p.mesh);
+            particles.splice(i, 1);
+            continue;
+        }
+        p.vy -= 14 * dt;
+        p.mesh.position.x += p.vx * dt;
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.position.z += p.vz * dt;
+        const s = Math.max(0.01, p.life / p.maxLife);
+        p.mesh.scale.set(s, s, s);
+    }
+}
+
+/**
+ * 부드러운 추적 카메라 + 마우스 드래그 각도 조절 + 충돌 쉐이크
+ */
+function updateCamera(dt) {
+    const baseRadius = 8.6;
+    const yaw = GameState.cameraOffsetYaw;
+    const pitch = GameState.cameraOffsetPitch;
+
+    const targetX = GameState.playerX * 0.55 + Math.sin(yaw) * baseRadius;
+    const targetY = 5.1 + GameState.playerY * 0.35 + pitch * 4.2;
+    const targetZ = Math.cos(yaw) * baseRadius;
+
+    camera.position.x = THREE.MathUtils.lerp(camera.position.x, targetX, dt * 8);
+    camera.position.y = THREE.MathUtils.lerp(camera.position.y, Math.max(2.2, targetY), dt * 8);
+    camera.position.z = THREE.MathUtils.lerp(camera.position.z, targetZ, dt * 8);
+
+    // 화면 흔들림 (충돌 / 헬멧 파괴)
+    let shakeX = 0, shakeY = 0;
+    if (GameState.shakeTimer > 0) {
+        GameState.shakeTimer -= dt;
+        const mag = GameState.shakeTimer * 0.85;
+        shakeX = (Math.random() - 0.5) * mag;
+        shakeY = (Math.random() - 0.5) * mag;
+    }
+
+    camera.lookAt(GameState.playerX * 0.45 + shakeX, 1.9 + GameState.playerY * 0.25 + shakeY, -7.5);
+}
+
+// ----------------------------------------------------------------------------
+// 11. UI & HUD 업데이트, 난이도 설정 및 톰의 집 업그레이드 로직
+// ----------------------------------------------------------------------------
+function getDifficultyConfig() {
+    return DIFFICULTY_LEVELS[GameState.difficulty] || DIFFICULTY_LEVELS[1];
+}
+
+function setDifficulty(level, silent = false) {
+    const lvl = [1, 2, 3].includes(Number(level)) ? Number(level) : 1;
+    GameState.difficulty = lvl;
+    saveGameData();
+    syncDifficultyUI();
+    if (!silent) {
+        const cfg = getDifficultyConfig();
+        showToast(`🎯 난이도 변경: ${cfg.badge}`);
+    }
+}
+
+function syncDifficultyUI() {
+    const cfg = getDifficultyConfig();
+
+    // 모든 난이도 버튼 활성화 스타일 동기화
+    document.querySelectorAll('.diff-btn').forEach(btn => {
+        const btnLvl = Number(btn.getAttribute('data-diff'));
+        btn.classList.remove('active-1', 'active-2', 'active-3');
+        if (btnLvl === cfg.id) {
+            btn.classList.add(`active-${cfg.id}`);
+        }
+    });
+
+    // 시작 화면 난이도 설명 텍스트 업데이트
+    const descEl = document.getElementById('diff-desc-text');
+    if (descEl) {
+        descEl.textContent = cfg.desc;
+        descEl.className = `text-[11px] font-bold ${cfg.descClass}`;
+    }
+
+    // 인게임 HUD 난이도 배지 업데이트
+    const hudDiff = document.getElementById('hud-difficulty');
+    if (hudDiff) {
+        hudDiff.textContent = cfg.badge;
+        hudDiff.className = `hud-pill px-3 py-1 text-xs font-game w-fit ${cfg.badgeClass}`;
+    }
+}
+
+function getHouseInfo() {
+    return HOUSE_LEVELS[GameState.houseLevel - 1] || HOUSE_LEVELS[0];
+}
+
+function getActiveMultiplier() {
+    const baseMult = getHouseInfo().mult;
+    return GameState.powerups.double > 0 ? baseMult * 2 : baseMult;
+}
+
+function updateHUD() {
+    document.getElementById('hud-score').textContent = Math.floor(GameState.score).toLocaleString();
+    document.getElementById('hud-gold').textContent = GameState.runGold.toLocaleString();
+    document.getElementById('hud-best').textContent = Math.max(GameState.bestScore, Math.floor(GameState.score)).toLocaleString();
+
+    const multEl = document.getElementById('hud-multiplier');
+    const mult = getActiveMultiplier();
+    multEl.textContent = `x${mult}`;
+    if (GameState.powerups.double > 0) {
+        multEl.className = 'px-2 py-0.5 rounded-full bg-sky-400 text-slate-950 font-game text-xs sm:text-sm animate-pulse';
+    } else {
+        multEl.className = 'px-2 py-0.5 rounded-full bg-amber-400 text-amber-950 font-game text-xs sm:text-sm';
+    }
+
+    // 활성 파워업 게이지 바 갱신
+    const barContainer = document.getElementById('powerup-bars');
+    let html = '';
+    if (GameState.powerups.helmet) {
+        html += `<div class="hud-pill px-3 py-0.5 text-xs text-amber-300 font-bold flex items-center gap-1.5">⛑️ 헬멧 보호 활성</div>`;
+    }
+    if (GameState.powerups.magnet > 0) {
+        const pct = Math.round((GameState.powerups.magnet / 10) * 100);
+        html += `<div class="hud-pill px-3 py-1 text-xs text-sky-200 font-bold flex items-center gap-2">
+            <span>🧲</span>
+            <div class="w-16 h-2 bg-slate-700 rounded-full overflow-hidden"><div class="h-full bg-sky-400" style="width:${pct}%"></div></div>
+        </div>`;
+    }
+    if (GameState.powerups.double > 0) {
+        const pct = Math.round((GameState.powerups.double / 10) * 100);
+        html += `<div class="hud-pill px-3 py-1 text-xs text-amber-200 font-bold flex items-center gap-2">
+            <span>⚡2X</span>
+            <div class="w-16 h-2 bg-slate-700 rounded-full overflow-hidden"><div class="h-full bg-amber-400" style="width:${pct}%"></div></div>
+        </div>`;
+    }
+    barContainer.innerHTML = html;
+}
+
+function refreshStartPanel() {
+    const info = getHouseInfo();
+    document.getElementById('start-total-gold').textContent = GameState.totalGold.toLocaleString();
+    document.getElementById('start-house-mult').textContent = `Lv.${info.level} (x${info.mult})`;
+    document.getElementById('hud-best').textContent = GameState.bestScore.toLocaleString();
+}
+
+function refreshHousePanel() {
+    const info = getHouseInfo();
+    document.getElementById('house-bank-gold').textContent = `보유 금괴 ${GameState.totalGold.toLocaleString()}`;
+    document.getElementById('house-emoji').textContent = info.emoji;
+    document.getElementById('house-title').textContent = info.name;
+    document.getElementById('house-desc').textContent = `현재 영구 점수 배율: x${info.mult}`;
+    document.getElementById('house-progress').style.width = `${(info.level / 5) * 100}%`;
+
+    const btn = document.getElementById('btn-upgrade-house');
+    if (info.nextCost === null) {
+        btn.textContent = "👑 최고 레벨 대저택 완성!";
+        btn.disabled = true;
+        btn.style.opacity = "0.65";
+    } else {
+        btn.textContent = `✨ 다음 단계 업그레이드 (금괴 ${info.nextCost}개)`;
+        btn.disabled = false;
+        btn.style.opacity = GameState.totalGold >= info.nextCost ? "1" : "0.75";
+    }
+}
+
+let toastTimeout = null;
+function showToast(msg) {
+    const banner = document.getElementById('toast-banner');
+    const text = document.getElementById('toast-text');
+    text.textContent = msg;
+    banner.style.opacity = '1';
+    banner.style.transform = 'translate(-50%, 0) scale(1)';
+
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => {
+        banner.style.opacity = '0';
+        banner.style.transform = 'translate(-50%, -8px) scale(0.92)';
+    }, 2100);
+}
+
+function showModal(panelId) {
+    const overlay = document.getElementById('modal-overlay');
+    overlay.classList.remove('hidden');
+    ['panel-start', 'panel-pause', 'panel-gameover', 'panel-house'].forEach(id => {
+        document.getElementById(id).classList.toggle('hidden', id !== panelId);
+    });
+    if (panelId === 'panel-start') refreshStartPanel();
+    if (panelId === 'panel-house') refreshHousePanel();
+}
+
+function hideAllModals() {
+    document.getElementById('modal-overlay').classList.add('hidden');
+}
+
+// ----------------------------------------------------------------------------
+// 12. 키보드, 마우스(카메라 조절), 모바일 터치 스와이프 및 버튼 이벤트 바인딩
+// ----------------------------------------------------------------------------
+function bindControls() {
+    // 키보드 입력
+    window.addEventListener('keydown', (e) => {
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+            e.preventDefault();
+        }
+        if (GameState.mode === 'playing') {
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') moveLane(-1);
+            else if (e.code === 'ArrowRight' || e.code === 'KeyD') moveLane(1);
+            else if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') triggerJump();
+            else if (e.code === 'ArrowDown' || e.code === 'KeyS') triggerSlide();
+            else if (e.code === 'Escape' || e.code === 'KeyP') togglePause();
+        } else if (GameState.mode === 'paused' && (e.code === 'Escape' || e.code === 'KeyP')) {
+            togglePause();
+        }
+    });
+
+    // 캔버스 마우스 드래그 -> 3D 카메라 각도 변경
+    const canvas = document.getElementById('game-canvas');
+    canvas.addEventListener('mousedown', (e) => {
+        GameState.isDraggingCam = true;
+        GameState.lastMouseX = e.clientX;
+        GameState.lastMouseY = e.clientY;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+        if (!GameState.isDraggingCam) return;
+        const dx = e.clientX - GameState.lastMouseX;
+        const dy = e.clientY - GameState.lastMouseY;
+        GameState.lastMouseX = e.clientX;
+        GameState.lastMouseY = e.clientY;
+
+        GameState.cameraOffsetYaw = THREE.MathUtils.clamp(GameState.cameraOffsetYaw - dx * 0.006, -0.75, 0.75);
+        GameState.cameraOffsetPitch = THREE.MathUtils.clamp(GameState.cameraOffsetPitch + dy * 0.005, -0.35, 0.65);
+    });
+
+    window.addEventListener('mouseup', () => {
+        GameState.isDraggingCam = false;
+    });
+
+    // 모바일 터치 스와이프 제스처
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let swipeHandled = false;
+
+    canvas.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+            touchStartX = e.touches[0].clientX;
+            touchStartY = e.touches[0].clientY;
+            swipeHandled = false;
+        }
+    }, { passive: true });
+
+    canvas.addEventListener('touchmove', (e) => {
+        if (swipeHandled || e.touches.length !== 1 || GameState.mode !== 'playing') return;
+        const dx = e.touches[0].clientX - touchStartX;
+        const dy = e.touches[0].clientY - touchStartY;
+        const threshold = 28;
+
+        if (Math.abs(dx) > threshold || Math.abs(dy) > threshold) {
+            swipeHandled = true;
+            if (Math.abs(dx) > Math.abs(dy)) {
+                moveLane(dx > 0 ? 1 : -1);
+            } else {
+                if (dy < 0) triggerJump();
+                else triggerSlide();
+            }
+        }
+    }, { passive: true });
+
+    // 하단 방향 조작 버튼 (터치 & 클릭 지원)
+    const bindActionBtn = (id, fn) => {
+        const el = document.getElementById(id);
+        el.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            fn();
+        });
+    };
+    bindActionBtn('ctrl-left', () => moveLane(-1));
+    bindActionBtn('ctrl-right', () => moveLane(1));
+    bindActionBtn('ctrl-jump', () => triggerJump());
+    bindActionBtn('ctrl-slide', () => triggerSlide());
+
+    // 상단 & 모달 버튼 이벤트
+    document.getElementById('btn-start-play').addEventListener('click', startNewRun);
+    document.getElementById('btn-retry').addEventListener('click', startNewRun);
+    document.getElementById('btn-restart-pause').addEventListener('click', startNewRun);
+
+    // 난이도 3단계 선택 버튼 이벤트
+    document.querySelectorAll('.diff-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const lvl = Number(btn.getAttribute('data-diff'));
+            setDifficulty(lvl);
+        });
+    });
+
+    document.getElementById('btn-resume').addEventListener('click', togglePause);
+    document.getElementById('btn-pause').addEventListener('click', togglePause);
+
+    document.getElementById('btn-home-pause').addEventListener('click', () => {
+        GameState.mode = 'start';
+        showModal('panel-start');
+    });
+
+    document.getElementById('btn-reset-cam').addEventListener('click', () => {
+        GameState.cameraOffsetYaw = 0;
+        GameState.cameraOffsetPitch = 0;
+        showToast("🎥 카메라 시점이 정면으로 초기화되었어요!");
+    });
+
+    document.getElementById('btn-sound').addEventListener('click', () => {
+        GameState.soundEnabled = !GameState.soundEnabled;
+        document.getElementById('sound-icon').textContent = GameState.soundEnabled ? '🔊' : '🔇';
+        showToast(GameState.soundEnabled ? "🔊 효과음 켜짐" : "🔇 효과음 꺼짐");
+    });
+
+    // 집 업그레이드 모달 열기/닫기
+    const openHouse = () => {
+        if (GameState.mode === 'playing') {
+            GameState.mode = 'paused';
+            GameState.previousModal = 'panel-pause';
+        } else if (GameState.mode === 'gameover') {
+            GameState.previousModal = 'panel-gameover';
+        } else {
+            GameState.previousModal = 'panel-start';
+        }
+        showModal('panel-house');
+    };
+
+    document.getElementById('btn-house-top').addEventListener('click', openHouse);
+    document.getElementById('btn-open-house-start').addEventListener('click', openHouse);
+    document.getElementById('btn-open-house-go').addEventListener('click', openHouse);
+
+    document.getElementById('btn-close-house').addEventListener('click', () => {
+        showModal(GameState.previousModal);
+    });
+
+    document.getElementById('btn-upgrade-house').addEventListener('click', () => {
+        const info = getHouseInfo();
+        if (info.nextCost === null) return;
+
+        if (GameState.totalGold >= info.nextCost) {
+            GameState.totalGold -= info.nextCost;
+            GameState.houseLevel += 1;
+            saveGameData();
+            SoundFX.playUpgrade();
+            refreshHousePanel();
+            updateHUD();
+            const newInfo = getHouseInfo();
+            showToast(`🎉 ${newInfo.name} 달성! 점수 배율 x${newInfo.mult}!`);
+        } else {
+            const need = info.nextCost - GameState.totalGold;
+            showToast(`금괴가 ${need}개 더 필요해요! 달려서 모아보세요!`);
+        }
+    });
+}
+
+function togglePause() {
+    if (GameState.mode === 'playing') {
+        GameState.mode = 'paused';
+        showModal('panel-pause');
+    } else if (GameState.mode === 'paused') {
+        GameState.mode = 'playing';
+        clock.getDelta(); // 일시정지 동안 누적된 시간 제거
+        hideAllModals();
+    }
+}
+
+// ----------------------------------------------------------------------------
+// 13. 윈도우 로드 시 게임 초기화 및 루프 시작
+// ----------------------------------------------------------------------------
+window.onload = function () {
+    loadSaveData();
+    initThreeScene();
+    bindControls();
+    syncDifficultyUI();
+    refreshStartPanel();
+    updateHUD();
+    showModal('panel-start');
+
+    // 메인 애니메이션 루프 시작
+    animate();
+};
+</script>
+</body>
+</html>
