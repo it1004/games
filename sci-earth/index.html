@@ -1,1 +1,1614 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>태양·지구·달 자전 및 공전 3D 모션그래픽</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js (r128) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts: Noto Sans KR & Space Grotesk -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 
+    <style>
+        /* 전체 화면 및 기본 폰트 설정 */
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #030612;
+            color: #f8fafc;
+            font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+            user-select: none;
+        }
+        .font-mono-num {
+            font-family: 'Space Grotesk', monospace;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* 3D 캔버스 컨테이너 */
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            cursor: grab;
+        }
+        #canvas-container:active {
+            cursor: grabbing;
+        }
+
+        /* 글래스모피즘 패널 스타일 */
+        .glass-panel {
+            background: rgba(10, 16, 34, 0.68);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+        }
+
+        /* 3D 천체 추적 라벨 */
+        .celestial-label {
+            position: fixed;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+            z-index: 10;
+            transform: translate(-50%, -100%);
+            transition: opacity 0.25s ease;
+            will-change: transform, opacity;
+        }
+
+        /* 커스텀 레인지 슬라이더 */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(148, 163, 184, 0.25);
+            height: 6px;
+            border-radius: 9999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #38bdf8;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+
+        /* 활성 카메라 버튼 글로우 */
+        .btn-active {
+            background: linear-gradient(135deg, rgba(56, 189, 248, 0.28), rgba(99, 102, 241, 0.32));
+            border-color: rgba(56, 189, 248, 0.65);
+            color: #e0f2fe;
+            box-shadow: 0 0 14px rgba(56, 189, 248, 0.25);
+        }
+
+        /* 미세한 펄스 애니메이션 */
+        @keyframes pulseGlow {
+            0%, 100% { opacity: 0.7; }
+            50% { opacity: 1; }
+        }
+        .pulse-dot {
+            animation: pulseGlow 2s infinite ease-in-out;
+        }
+
+        /* 스크롤바 숨김 (모바일 정보 패널용) */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- 3D 렌더링 영역 -->
+    <div id="canvas-container" aria-label="태양 지구 달 3D 우주 시뮬레이션"></div>
+
+    <!-- 천체 3D 추적 라벨 레이어 -->
+    <div id="labels-layer" class="fixed inset-0 pointer-events-none z-10 overflow-hidden">
+        <!-- 태양 라벨 -->
+        <div id="label-sun" class="celestial-label">
+            <div class="flex flex-col items-center">
+                <div class="px-2.5 py-1 rounded-full bg-amber-950/75 border border-amber-400/40 backdrop-blur-md flex items-center gap-1.5 shadow-lg">
+                    <span class="w-2 h-2 rounded-full bg-amber-400 pulse-dot"></span>
+                    <span class="text-xs font-bold text-amber-100 tracking-wide">태양</span>
+                    <span class="text-[10px] text-amber-300/90 hidden sm:inline">자전 중</span>
+                </div>
+                <div class="w-px h-3 bg-gradient-to-b from-amber-400/60 to-transparent"></div>
+            </div>
+        </div>
+
+        <!-- 지구 라벨 -->
+        <div id="label-earth" class="celestial-label">
+            <div class="flex flex-col items-center">
+                <div class="px-2.5 py-1 rounded-full bg-sky-950/80 border border-sky-400/45 backdrop-blur-md flex items-center gap-1.5 shadow-lg">
+                    <span class="w-2 h-2 rounded-full bg-sky-400 pulse-dot"></span>
+                    <span class="text-xs font-bold text-sky-100 tracking-wide">지구</span>
+                    <span class="text-[10px] text-sky-300/90 hidden sm:inline">23.5° 자전·공전</span>
+                </div>
+                <div class="w-px h-3 bg-gradient-to-b from-sky-400/60 to-transparent"></div>
+            </div>
+        </div>
+
+        <!-- 달 라벨 -->
+        <div id="label-moon" class="celestial-label">
+            <div class="flex flex-col items-center">
+                <div class="px-2 py-0.5 rounded-full bg-slate-900/80 border border-slate-300/35 backdrop-blur-md flex items-center gap-1.5 shadow-lg">
+                    <span class="w-1.5 h-1.5 rounded-full bg-slate-200"></span>
+                    <span class="text-[11px] font-bold text-slate-100">달</span>
+                    <span class="text-[10px] text-slate-300/85 hidden sm:inline">동주기 자전</span>
+                </div>
+                <div class="w-px h-2.5 bg-gradient-to-b from-slate-300/50 to-transparent"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 상단 헤더 & 실시간 천문 데이터 HUD -->
+    <header class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-start justify-between gap-2 pointer-events-none">
+        <!-- 타이틀 배지 -->
+        <div class="glass-panel rounded-2xl px-4 py-2.5 pointer-events-auto flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 via-orange-500 to-sky-500 flex items-center justify-center shadow-lg shrink-0">
+                <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="4" stroke-width="2"></circle>
+                    <ellipse cx="12" cy="12" rx="10" ry="4.5" stroke-width="1.5" transform="rotate(-22 12 12)"></ellipse>
+                    <circle cx="19.5" cy="9" r="1.5" fill="currentColor"></circle>
+                </svg>
+            </div>
+            <div>
+                <h1 class="text-sm sm:text-base font-bold tracking-tight text-white leading-tight">
+                    태양 · 지구 · 달 모션그래픽
+                </h1>
+                <p class="text-[11px] text-slate-300/80 leading-tight mt-0.5">
+                    드래그로 시점 회전 · 스크롤/핀치로 확대
+                </p>
+            </div>
+        </div>
+
+        <!-- 실시간 천문 계기판 (달의 위상 & 계절 & 일수) -->
+        <div class="glass-panel rounded-2xl px-3.5 py-2 pointer-events-auto flex items-center gap-3 sm:gap-4">
+            <!-- 실시간 달의 위상 SVG -->
+            <div class="flex items-center gap-2.5">
+                <div class="relative w-9 h-9 rounded-full bg-slate-950 border border-slate-700/80 flex items-center justify-center overflow-hidden shadow-inner shrink-0" title="지구에서 본 달의 모양">
+                    <svg id="moon-phase-svg" viewBox="0 0 40 40" class="w-8 h-8">
+                        <circle cx="20" cy="20" r="16" fill="#1e293b" />
+                        <path id="moon-phase-path" d="" fill="#f8fafc" />
+                    </svg>
+                </div>
+                <div class="leading-tight">
+                    <div class="text-[10px] text-slate-400">달의 위상</div>
+                    <div id="hud-moon-phase" class="text-xs sm:text-sm font-bold text-slate-100">보름달</div>
+                </div>
+            </div>
+
+            <div class="w-px h-7 bg-slate-700/70"></div>
+
+            <!-- 북반구 계절 -->
+            <div class="leading-tight">
+                <div class="text-[10px] text-slate-400">북반구 계절</div>
+                <div id="hud-season" class="text-xs sm:text-sm font-bold text-sky-300">봄 (춘분)</div>
+            </div>
+
+            <div class="w-px h-7 bg-slate-700/70 hidden sm:block"></div>
+
+            <!-- 경과 일수 및 공전율 -->
+            <div class="leading-tight hidden sm:block min-w-[78px]">
+                <div class="text-[10px] text-slate-400">지구 공전</div>
+                <div class="text-xs sm:text-sm font-bold text-amber-300 font-mono-num">
+                    <span id="hud-orbit-deg">0°</span>
+                    <span class="text-[10px] text-slate-400 font-normal ml-0.5">(<span id="hud-days">0</span>일)</span>
+                </div>
+            </div>
+
+            <!-- 정보 패널 토글 버튼 -->
+            <button id="btn-toggle-info" class="p-2 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 text-slate-200 transition active:scale-95" title="천문 원리 설명 보기">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- 우측 접이식 천문 원리 설명 카드 -->
+    <aside id="info-panel" class="fixed top-20 right-3 z-20 w-[calc(100%-1.5rem)] max-w-xs glass-panel rounded-2xl p-4 transition-all duration-300 opacity-0 pointer-events-none translate-x-4 max-h-[60vh] overflow-y-auto no-scrollbar">
+        <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-bold text-white flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+                자전과 공전의 핵심 원리
+            </h2>
+            <button id="btn-close-info" class="text-slate-400 hover:text-white p-1 rounded-lg">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+            </button>
+        </div>
+
+        <div class="space-y-2.5 text-xs text-slate-300 leading-relaxed">
+            <div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-400/20">
+                <div class="font-bold text-amber-300 mb-0.5">☀️ 태양의 자전</div>
+                <p>태양은 가스체로 이루어져 약 25~35일 주기로 서쪽에서 동쪽(반시계 방향)으로 자전하며, 태양계 중심에서 사방으로 빛을 방출합니다.</p>
+            </div>
+            <div class="p-2.5 rounded-xl bg-sky-500/10 border border-sky-400/20">
+                <div class="font-bold text-sky-300 mb-0.5">🌍 지구의 자전과 공전</div>
+                <p>지구는 <strong class="text-white">23.5° 기울어진 자전축</strong>을 유지한 채 하루(24시간)에 한 바퀴 자전하여 <strong class="text-white">낮과 밤</strong>을 만들고, 약 365.25일에 한 바퀴 태양을 공전하며 <strong class="text-white">사계절</strong>을 만듭니다.</p>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-500/15 border border-slate-400/20">
+                <div class="font-bold text-slate-100 mb-0.5">🌕 달의 동주기 자전과 공전</div>
+                <p>달은 약 5.14° 기울어진 궤도로 지구를 공전합니다. 자전 주기와 공전 주기(약 27.3일)가 같아 <strong class="text-white">항상 같은 면(붉은 마커 방향)</strong>이 지구를 향합니다.</p>
+            </div>
+            <p class="text-[11px] text-slate-400 pt-1 border-t border-white/10">
+                ※ 시각적 이해를 돕기 위해 천체의 크기, 거리, 기본 속도는 모션그래픽 비율로 최적화되었습니다. 하단에서 '실제 주기 비율'로 전환할 수 있습니다.
+            </p>
+        </div>
+    </aside>
+
+    <!-- 하단 컨트롤 도크 (카메라 프리셋 + 재생 제어 + 시각화 토글) -->
+    <footer class="fixed bottom-3 left-3 right-3 z-20 flex flex-col items-center gap-2 pointer-events-none">
+        <!-- 카메라 뷰 프리셋 바 -->
+        <div class="glass-panel rounded-2xl p-1.5 pointer-events-auto flex items-center gap-1 overflow-x-auto max-w-full no-scrollbar">
+            <button data-cam="overview" class="cam-btn btn-active px-3 py-1.5 rounded-xl text-xs font-medium border border-transparent hover:bg-white/10 transition whitespace-nowrap">
+                🌌 전체 보기
+            </button>
+            <button data-cam="earth" class="cam-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-300 border border-transparent hover:bg-white/10 transition whitespace-nowrap">
+                🌍 지구 추적
+            </button>
+            <button data-cam="moon" class="cam-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-300 border border-transparent hover:bg-white/10 transition whitespace-nowrap">
+                🌕 달 추적
+            </button>
+            <button data-cam="top" class="cam-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-300 border border-transparent hover:bg-white/10 transition whitespace-nowrap">
+                🧭 위에서 보기
+            </button>
+        </div>
+
+        <!-- 메인 제어 패널 -->
+        <div class="glass-panel rounded-2xl px-3.5 py-2.5 pointer-events-auto w-full max-w-3xl flex flex-wrap items-center justify-between gap-3">
+            <!-- 재생 / 일시정지 / 초기화 -->
+            <div class="flex items-center gap-2">
+                <button id="btn-play-pause" class="w-10 h-10 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 flex items-center justify-center shadow-lg shadow-sky-500/30 transition active:scale-95" title="재생 / 일시정지">
+                    <svg id="icon-pause" class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                        <rect x="6" y="5" width="4" height="14" rx="1"></rect>
+                        <rect x="14" y="5" width="4" height="14" rx="1"></rect>
+                    </svg>
+                    <svg id="icon-play" class="w-5 h-5 hidden" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M8 5v14l11-7z"></path>
+                    </svg>
+                </button>
+                <button id="btn-reset" class="w-10 h-10 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 text-slate-200 flex items-center justify-center transition active:scale-95" title="시점 및 위치 초기화">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- 속도 슬라이더 -->
+            <div class="flex items-center gap-2.5 flex-1 min-w-[140px] max-w-[230px]">
+                <span class="text-[11px] text-slate-400 shrink-0">속도</span>
+                <input id="speed-slider" type="range" min="0.1" max="4.0" step="0.1" value="1.0" class="w-full">
+                <span id="speed-value" class="text-xs font-bold text-sky-300 font-mono-num w-9 text-right shrink-0">1.0x</span>
+            </div>
+
+            <!-- 시각화 요소 토글 버튼들 -->
+            <div class="flex items-center gap-1.5 flex-wrap">
+                <button id="toggle-orbits" class="toggle-chip px-2.5 py-1.5 rounded-xl text-[11px] font-medium border border-sky-400/50 bg-sky-500/20 text-sky-100 transition active:scale-95">
+                    궤도선
+                </button>
+                <button id="toggle-axes" class="toggle-chip px-2.5 py-1.5 rounded-xl text-[11px] font-medium border border-sky-400/50 bg-sky-500/20 text-sky-100 transition active:scale-95">
+                    자전축
+                </button>
+                <button id="toggle-trails" class="toggle-chip px-2.5 py-1.5 rounded-xl text-[11px] font-medium border border-sky-400/50 bg-sky-500/20 text-sky-100 transition active:scale-95">
+                    궤적
+                </button>
+                <button id="toggle-labels" class="toggle-chip px-2.5 py-1.5 rounded-xl text-[11px] font-medium border border-sky-400/50 bg-sky-500/20 text-sky-100 transition active:scale-95">
+                    라벨
+                </button>
+                <button id="toggle-ratio" class="toggle-chip px-2.5 py-1.5 rounded-xl text-[11px] font-medium border border-white/15 bg-white/5 text-slate-300 hover:bg-white/10 transition active:scale-95" title="시각화 균형 비율과 실제 천문 주기 비율 전환">
+                    모션 비율
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- 오류 / 안내 토스트 메시지 박스 (alert 대체) -->
+    <div id="toast-box" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 glass-panel rounded-xl px-4 py-2.5 text-xs text-sky-100 border border-sky-400/40 opacity-0 pointer-events-none transition-all duration-300">
+        알림 메시지
+    </div>
+
+    <script>
+        /**
+         * =========================================================================
+         * 태양 · 지구 · 달 자전 및 공전 3D 모션그래픽 애플리케이션
+         * - 외부 이미지 없이 프로시저럴 캔버스 텍스처로 고품질 행성 표면 생성
+         * - 천문학적 원리(지구 23.5° 자전축 고정, 달 5.14° 궤도 경사 및 동주기 자전) 반영
+         * - 마우스/터치 자유 시점 및 시네마틱 카메라 추적 보간 지원
+         * =========================================================================
+         */
+
+        // 전역 시뮬레이션 상태 객체
+        const state = {
+            isPlaying: true,
+            speed: 1.0,
+            realisticRatio: false, // false: 모션그래픽 균형 비율, true: 실제 천문 주기 비율
+            showOrbits: true,
+            showAxes: true,
+            showTrails: true,
+            showLabels: true,
+            cameraMode: 'overview', // 'overview' | 'earth' | 'moon' | 'top'
+
+            // 천체 각도 및 누적 시간 (라디안)
+            sunRotation: 0,
+            earthOrbitAngle: 0.4,   // 공전 각도 (반시계 방향)
+            earthRotation: 0,       // 자전 각도
+            moonOrbitAngle: 1.8,    // 달의 지구 공전 각도
+            simulatedDays: 0,
+
+            // 궤도 상수 (시각화 최적화 거리)
+            EARTH_ORBIT_RADIUS: 28,
+            MOON_ORBIT_RADIUS: 6.2,
+            SUN_RADIUS: 5.2,
+            EARTH_RADIUS: 2.0,
+            MOON_RADIUS: 0.62,
+            EARTH_TILT_RAD: THREE.MathUtils.degToRad(23.5),
+            MOON_ORBIT_INCLINATION: THREE.MathUtils.degToRad(5.14)
+        };
+
+        // 카메라 오빗(Orbit) 컨트롤 상태 (직접 구현하여 외부 OrbitControls 의존성 제거)
+        const camControl = {
+            theta: 0.55,          // 수평 방위각
+            phi: 1.05,            // 수직 극각
+            radius: 56,           // 타겟으로부터의 거리
+            targetTheta: 0.55,
+            targetPhi: 1.05,
+            targetRadius: 56,
+            currentLookAt: new THREE.Vector3(0, 0, 0),
+            desiredLookAt: new THREE.Vector3(0, 0, 0),
+            isDragging: false,
+            lastX: 0,
+            lastY: 0,
+            pinchStartDist: 0,
+            pinchStartRadius: 56
+        };
+
+        // Three.js 핵심 객체 참조
+        let scene, camera, renderer, clock;
+        let sunMesh, sunCorona, sunAxisGroup;
+        let earthSystemGroup, earthTiltGroup, earthMesh, earthClouds, earthAxisGroup;
+        let moonOrbitTiltGroup, moonGroup, moonMesh, moonAxisGroup;
+        let earthOrbitLine, moonOrbitLine;
+        let earthTrailLine, moonTrailLine;
+        let earthTrailPositions = [], moonTrailPositions = [];
+        const MAX_EARTH_TRAIL = 220;
+        const MAX_MOON_TRAIL = 260;
+        let trailSampleCounter = 0;
+
+        // DOM 요소 캐시
+        const dom = {};
+
+        /**
+         * 토스트 알림 표시 (alert 대신 사용)
+         */
+        let toastTimer = null;
+        function showToast(message) {
+            if (!dom.toastBox) return;
+            dom.toastBox.textContent = message;
+            dom.toastBox.classList.remove('opacity-0', '-translate-y-2');
+            dom.toastBox.classList.add('opacity-100', 'translate-y-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                dom.toastBox.classList.add('opacity-0', '-translate-y-2');
+                dom.toastBox.classList.remove('opacity-100', 'translate-y-0');
+            }, 2400);
+        }
+
+        // =========================================================================
+        // 1. 프로시저럴 텍스처 생성기 (외부 이미지 URL 없이 고품질 표면 구현)
+        // =========================================================================
+
+        /**
+         * 방사형 발광(Glow) 텍스처 생성 (태양 코로나 및 별빛)
+         */
+        function createGlowTexture(innerColor, midColor, outerColor) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            const grad = ctx.createRadialGradient(128, 128, 10, 128, 128, 128);
+            grad.addColorStop(0, innerColor);
+            grad.addColorStop(0.35, midColor);
+            grad.addColorStop(0.7, outerColor);
+            grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 256, 256);
+            const texture = new THREE.CanvasTexture(canvas);
+            return texture;
+        }
+
+        /**
+         * 태양 표면 텍스처 생성 (플라즈마 대류, 흑점, 밝은 홍염 패턴 -> 자전이 명확히 보임)
+         */
+        function createSunTexture() {
+            const w = 1024, h = 512;
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+
+            // 기본 태양 그라데이션
+            const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
+            bgGrad.addColorStop(0, '#ff8811');
+            bgGrad.addColorStop(0.5, '#ffaa22');
+            bgGrad.addColorStop(1, '#ff7b00');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, w, h);
+
+            // 플라즈마 쌀알무늬 및 밝은 띠
+            for (let i = 0; i < 650; i++) {
+                const x = Math.random() * w;
+                const y = Math.random() * h;
+                const r = 10 + Math.random() * 45;
+                const bright = Math.random() > 0.35;
+                const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+                if (bright) {
+                    g.addColorStop(0, 'rgba(255, 245, 175, 0.45)');
+                    g.addColorStop(0.6, 'rgba(255, 165, 30, 0.18)');
+                    g.addColorStop(1, 'rgba(255, 120, 0, 0)');
+                } else {
+                    g.addColorStop(0, 'rgba(215, 65, 10, 0.38)');
+                    g.addColorStop(1, 'rgba(215, 65, 10, 0)');
+                }
+                ctx.fillStyle = g;
+                ctx.beginPath();
+                ctx.arc(x, y, r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 태양 흑점(Sunspots) 그룹 추가 -> 자전 움직임을 직관적으로 관찰 가능
+            const spots = [
+                { x: 240, y: 210, r: 16 },
+                { x: 268, y: 222, r: 10 },
+                { x: 640, y: 290, r: 20 },
+                { x: 672, y: 278, r: 11 },
+                { x: 860, y: 195, r: 14 }
+            ];
+            spots.forEach(s => {
+                const g = ctx.createRadialGradient(s.x, s.y, s.r * 0.2, s.x, s.y, s.r * 2.2);
+                g.addColorStop(0, 'rgba(95, 22, 5, 0.92)');
+                g.addColorStop(0.45, 'rgba(180, 50, 10, 0.65)');
+                g.addColorStop(0.75, 'rgba(255, 220, 110, 0.45)');
+                g.addColorStop(1, 'rgba(255, 150, 20, 0)');
+                ctx.fillStyle = g;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.r * 2.2, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            return tex;
+        }
+
+        /**
+         * 지구 표면 텍스처 생성 (바다, 대륙, 사막, 산맥, 남북극 빙하, 경도 가이드라인 미세 표현)
+         */
+        function createEarthTexture() {
+            const w = 1024, h = 512;
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+
+            // 깊은 바다 배경
+            const seaGrad = ctx.createLinearGradient(0, 0, 0, h);
+            seaGrad.addColorStop(0, '#0b3a66');
+            seaGrad.addColorStop(0.2, '#0e4c85');
+            seaGrad.addColorStop(0.5, '#0c5e9e');
+            seaGrad.addColorStop(0.8, '#0e4c85');
+            seaGrad.addColorStop(1, '#0b3a66');
+            ctx.fillStyle = seaGrad;
+            ctx.fillRect(0, 0, w, h);
+
+            // 대륙을 그리는 헬퍼 함수 (유기적 다각형 + 해안선 발광)
+            function drawContinent(points, fillColor, desertPatch) {
+                ctx.save();
+                ctx.beginPath();
+                points.forEach((p, idx) => {
+                    if (idx === 0) ctx.moveTo(p[0], p[1]);
+                    else ctx.lineTo(p[0], p[1]);
+                });
+                ctx.closePath();
+
+                // 얕은 연안 바다 테두리
+                ctx.lineJoin = 'round';
+                ctx.lineWidth = 14;
+                ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+                ctx.stroke();
+
+                // 육지 채우기
+                ctx.fillStyle = fillColor;
+                ctx.fill();
+
+                // 사막/고원 디테일
+                if (desertPatch) {
+                    ctx.clip();
+                    const g = ctx.createRadialGradient(
+                        desertPatch.x, desertPatch.y, 5,
+                        desertPatch.x, desertPatch.y, desertPatch.r
+                    );
+                    g.addColorStop(0, 'rgba(217, 179, 118, 0.85)');
+                    g.addColorStop(0.7, 'rgba(180, 155, 95, 0.4)');
+                    g.addColorStop(1, 'rgba(180, 155, 95, 0)');
+                    ctx.fillStyle = g;
+                    ctx.fillRect(0, 0, w, h);
+                }
+                ctx.restore();
+            }
+
+            // 유라시아 대륙 (한반도 포함 실루엣)
+            drawContinent([
+                [480, 115], [560, 95], [690, 90], [820, 115], [885, 165],
+                [855, 225], [835, 215], [818, 240], [770, 260], [715, 285],
+                [660, 245], [595, 265], [545, 230], [490, 200], [465, 160]
+            ], '#2d7a47', { x: 640, y: 205, r: 90 });
+
+            // 아프리카 대륙
+            drawContinent([
+                [475, 218], [555, 228], [600, 275], [580, 355],
+                [535, 395], [500, 355], [488, 295], [455, 265]
+            ], '#378248', { x: 525, y: 260, r: 65 });
+
+            // 북아메리카 대륙
+            drawContinent([
+                [115, 105], [225, 95], [305, 130], [280, 195],
+                [235, 235], [195, 250], [165, 215], [140, 165]
+            ], '#33804c', { x: 185, y: 185, r: 55 });
+
+            // 남아메리카 대륙
+            drawContinent([
+                [245, 265], [310, 285], [335, 340], [295, 415],
+                [265, 430], [250, 360], [230, 305]
+            ], '#2b7d42', { x: 270, y: 380, r: 40 });
+
+            // 호주 대륙
+            drawContinent([
+                [775, 330], [855, 325], [875, 375], [820, 395], [765, 370]
+            ], '#45854b', { x: 820, y: 360, r: 45 });
+
+            // 그린란드
+            drawContinent([
+                [335, 70], [405, 65], [395, 118], [350, 112]
+            ], '#d8e9f5');
+
+            // 지형 텍스처 노이즈 살짝 가미
+            for (let i = 0; i < 350; i++) {
+                const x = Math.random() * w;
+                const y = 60 + Math.random() * (h - 120);
+                ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.05)';
+                ctx.beginPath();
+                ctx.arc(x, y, 4 + Math.random() * 16, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 북극 & 남극 빙하
+            const northIce = ctx.createLinearGradient(0, 0, 0, 58);
+            northIce.addColorStop(0, '#f1f5f9');
+            northIce.addColorStop(0.65, '#e2e8f0');
+            northIce.addColorStop(1, 'rgba(226, 232, 240, 0)');
+            ctx.fillStyle = northIce;
+            ctx.fillRect(0, 0, w, 58);
+
+            const southIce = ctx.createLinearGradient(0, h - 62, 0, h);
+            southIce.addColorStop(0, 'rgba(226, 232, 240, 0)');
+            southIce.addColorStop(0.35, '#e2e8f0');
+            southIce.addColorStop(1, '#f8fafc');
+            ctx.fillStyle = southIce;
+            ctx.fillRect(0, h - 62, w, 62);
+
+            // 은은한 적도선 (모션그래픽 교육적 디테일)
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+            ctx.setLineDash([8, 8]);
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(0, h / 2);
+            ctx.lineTo(w, h / 2);
+            ctx.stroke();
+
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        /**
+         * 지구 반투명 구름층 텍스처 생성
+         */
+        function createCloudsTexture() {
+            const w = 1024, h = 512;
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+
+            ctx.clearRect(0, 0, w, h);
+            for (let i = 0; i < 240; i++) {
+                const x = Math.random() * w;
+                const y = 30 + Math.random() * (h - 60);
+                const rx = 25 + Math.random() * 75;
+                const ry = 8 + Math.random() * 22;
+                const g = ctx.createRadialGradient(x, y, 2, x, y, rx);
+                g.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
+                g.addColorStop(0.6, 'rgba(255, 255, 255, 0.16)');
+                g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                ctx.fillStyle = g;
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.scale(1, ry / rx);
+                ctx.beginPath();
+                ctx.arc(0, 0, rx, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        /**
+         * 달 표면 텍스처 생성 (어두운 현무암 지대 '달의 바다' + 다수의 크레이터)
+         */
+        function createMoonTexture() {
+            const w = 512, h = 256;
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+
+            // 밝은 회색 월면
+            ctx.fillStyle = '#c8cdd6';
+            ctx.fillRect(0, 0, w, h);
+
+            // 달의 바다 (어두운 반점 - 앞면에 집중 배치하여 동주기 자전 관찰 용이)
+            const maria = [
+                { x: 240, y: 110, r: 42 },
+                { x: 280, y: 135, r: 34 },
+                { x: 215, y: 145, r: 28 },
+                { x: 260, y: 90, r: 24 },
+                { x: 120, y: 125, r: 22 },
+                { x: 400, y: 130, r: 26 }
+            ];
+            maria.forEach(m => {
+                const g = ctx.createRadialGradient(m.x, m.y, 4, m.x, m.y, m.r);
+                g.addColorStop(0, 'rgba(95, 102, 115, 0.72)');
+                g.addColorStop(0.7, 'rgba(115, 122, 135, 0.35)');
+                g.addColorStop(1, 'rgba(140, 146, 158, 0)');
+                ctx.fillStyle = g;
+                ctx.beginPath();
+                ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // 크레이터 생성
+            for (let i = 0; i < 160; i++) {
+                const x = Math.random() * w;
+                const y = 15 + Math.random() * (h - 30);
+                const r = 2 + Math.random() * 11;
+
+                // 어두운 내부 음영
+                ctx.fillStyle = 'rgba(85, 92, 105, 0.45)';
+                ctx.beginPath();
+                ctx.arc(x, y, r, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 밝은 테두리
+                ctx.strokeStyle = 'rgba(245, 248, 255, 0.45)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.arc(x - 0.6, y - 0.6, r, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        // =========================================================================
+        // 2. 3D 씬 및 천체 오브젝트 구축
+        // =========================================================================
+
+        /**
+         * 자전축 막대 및 반시계 자전 방향 링 화살표 생성 헬퍼
+         */
+        function createAxisIndicator(radius, colorHex, showSpinRing = true) {
+            const group = new THREE.Group();
+
+            // 자전축 막대 (북극-남극 관통)
+            const axisLen = radius * 3.1;
+            const lineGeo = new THREE.BufferGeometry().setFromPoints([
+                new THREE.Vector3(0, -axisLen / 2, 0),
+                new THREE.Vector3(0, axisLen / 2, 0)
+            ]);
+            const lineMat = new THREE.LineBasicMaterial({
+                color: colorHex,
+                transparent: true,
+                opacity: 0.75
+            });
+            group.add(new THREE.Line(lineGeo, lineMat));
+
+            // 북극(N) 끝점 강조 콘
+            const tipGeo = new THREE.ConeGeometry(radius * 0.14, radius * 0.34, 12);
+            const tipMat = new THREE.MeshBasicMaterial({ color: colorHex });
+            const tip = new THREE.Mesh(tipGeo, tipMat);
+            tip.position.y = axisLen / 2 + radius * 0.15;
+            group.add(tip);
+
+            // 반시계 자전 방향 표시 호(Arc) 및 화살촉
+            if (showSpinRing) {
+                const ringR = radius * 0.62;
+                const arcPoints = [];
+                const segments = 28;
+                for (let i = 0; i <= segments; i++) {
+                    const a = (i / segments) * Math.PI * 1.45;
+                    arcPoints.push(new THREE.Vector3(Math.cos(a) * ringR, axisLen * 0.38, -Math.sin(a) * ringR));
+                }
+                const arcGeo = new THREE.BufferGeometry().setFromPoints(arcPoints);
+                const arcMat = new THREE.LineBasicMaterial({
+                    color: colorHex,
+                    transparent: true,
+                    opacity: 0.8
+                });
+                group.add(new THREE.Line(arcGeo, arcMat));
+
+                // 화살표 끝
+                const lastAngle = Math.PI * 1.45;
+                const arrowGeo = new THREE.ConeGeometry(radius * 0.1, radius * 0.25, 8);
+                const arrow = new THREE.Mesh(arrowGeo, tipMat);
+                arrow.position.set(
+                    Math.cos(lastAngle) * ringR,
+                    axisLen * 0.38,
+                    -Math.sin(lastAngle) * ringR
+                );
+                // 반시계 접선 방향 정렬
+                const tangent = new THREE.Vector3(-Math.sin(lastAngle), 0, -Math.cos(lastAngle)).normalize();
+                arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent);
+                group.add(arrow);
+            }
+
+            return group;
+        }
+
+        /**
+         * 궤도선 및 공전 방향 화살표 생성 헬퍼
+         */
+        function createOrbitRing(radius, colorHex, opacity = 0.35, segments = 140) {
+            const group = new THREE.Group();
+            const points = [];
+            for (let i = 0; i <= segments; i++) {
+                const theta = (i / segments) * Math.PI * 2;
+                points.push(new THREE.Vector3(Math.cos(theta) * radius, 0, -Math.sin(theta) * radius));
+            }
+            const geo = new THREE.BufferGeometry().setFromPoints(points);
+            const mat = new THREE.LineBasicMaterial({
+                color: colorHex,
+                transparent: true,
+                opacity: opacity
+            });
+            group.add(new THREE.Line(geo, mat));
+
+            // 궤도 상에 공전 방향 화살표 4개 배치 (반시계 방향)
+            const arrowGeo = new THREE.ConeGeometry(radius * 0.018 + 0.16, radius * 0.045 + 0.35, 8);
+            const arrowMat = new THREE.MeshBasicMaterial({
+                color: colorHex,
+                transparent: true,
+                opacity: Math.min(1, opacity + 0.35)
+            });
+            for (let i = 0; i < 4; i++) {
+                const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+                const arrow = new THREE.Mesh(arrowGeo, arrowMat);
+                arrow.position.set(Math.cos(a) * radius, 0, -Math.sin(a) * radius);
+                const tangent = new THREE.Vector3(-Math.sin(a), 0, -Math.cos(a)).normalize();
+                arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent);
+                group.add(arrow);
+            }
+
+            return group;
+        }
+
+        /**
+         * 우주 별자리 배경 생성
+         */
+        function createStarfield() {
+            const starCount = 2600;
+            const positions = new Float32Array(starCount * 3);
+            const colors = new Float32Array(starCount * 3);
+            const palette = [
+                new THREE.Color('#ffffff'),
+                new THREE.Color('#cfe8ff'),
+                new THREE.Color('#ffe8c4'),
+                new THREE.Color('#b8c7ff')
+            ];
+
+            for (let i = 0; i < starCount; i++) {
+                // 구면 균일 분포
+                const r = 160 + Math.random() * 240;
+                const u = Math.random();
+                const v = Math.random();
+                const theta = 2 * Math.PI * u;
+                const phi = Math.acos(2 * v - 1);
+
+                positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+                positions[i * 3 + 1] = r * Math.cos(phi);
+                positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+
+                const col = palette[Math.floor(Math.random() * palette.length)];
+                const brightness = 0.55 + Math.random() * 0.45;
+                colors[i * 3] = col.r * brightness;
+                colors[i * 3 + 1] = col.g * brightness;
+                colors[i * 3 + 2] = col.b * brightness;
+            }
+
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+            const mat = new THREE.PointsMaterial({
+                size: 1.35,
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.9,
+                sizeAttenuation: true
+            });
+            const stars = new THREE.Points(geo, mat);
+            scene.add(stars);
+
+            // 은은한 황도면(Ecliptic Plane) 기준 원형 그리드 (모션그래픽 감성)
+            const polarGrid = new THREE.PolarGridHelper(48, 12, 6, 96, 0x1e3a5f, 0x112240);
+            polarGrid.position.y = -0.05;
+            polarGrid.material.transparent = true;
+            polarGrid.material.opacity = 0.22;
+            scene.add(polarGrid);
+        }
+
+        /**
+         * 3D 씬 전체 초기화
+         */
+        function initScene() {
+            const container = document.getElementById('canvas-container');
+
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x030612, 0.0018);
+
+            camera = new THREE.PerspectiveCamera(
+                45,
+                container.clientWidth / container.clientHeight,
+                0.1,
+                1000
+            );
+
+            renderer = new THREE.WebGLRenderer({
+                antialias: true,
+                powerPreference: 'high-performance'
+            });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.1;
+            container.appendChild(renderer.domElement);
+
+            clock = new THREE.Clock();
+
+            // 1. 조명 설정 (태양 중심 점광원 + 밤 영역이 완전히 새까맣지 않도록 미세한 환경광)
+            const ambientLight = new THREE.AmbientLight(0x3b4d70, 0.34);
+            scene.add(ambientLight);
+
+            const sunLight = new THREE.PointLight(0xfff5e0, 2.7, 250, 0.8);
+            sunLight.position.set(0, 0, 0);
+            scene.add(sunLight);
+
+            // 2. 배경 별자리 및 황도면 그리드
+            createStarfield();
+
+            // 3. 태양 (Sun) 구축
+            const sunGeo = new THREE.SphereGeometry(state.SUN_RADIUS, 48, 48);
+            const sunMat = new THREE.MeshBasicMaterial({
+                map: createSunTexture()
+            });
+            sunMesh = new THREE.Mesh(sunGeo, sunMat);
+            scene.add(sunMesh);
+
+            // 태양 외부 코로나 / 글로우 (다층 스프라이트)
+            const glowMatInner = new THREE.SpriteMaterial({
+                map: createGlowTexture('rgba(255, 240, 170, 0.9)', 'rgba(255, 145, 30, 0.45)', 'rgba(255, 70, 0, 0.08)'),
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            sunCorona = new THREE.Sprite(glowMatInner);
+            sunCorona.scale.set(state.SUN_RADIUS * 3.8, state.SUN_RADIUS * 3.8, 1);
+            scene.add(sunCorona);
+
+            const glowMatOuter = new THREE.SpriteMaterial({
+                map: createGlowTexture('rgba(255, 190, 90, 0.35)', 'rgba(255, 110, 20, 0.14)', 'rgba(180, 40, 10, 0.0)'),
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            const sunOuterHalo = new THREE.Sprite(glowMatOuter);
+            sunOuterHalo.scale.set(state.SUN_RADIUS * 6.5, state.SUN_RADIUS * 6.5, 1);
+            scene.add(sunOuterHalo);
+
+            // 태양 자전축 (약 7.25도 기울기 반영)
+            sunAxisGroup = createAxisIndicator(state.SUN_RADIUS, 0xfbbf24, true);
+            sunAxisGroup.rotation.z = THREE.MathUtils.degToRad(7.25);
+            scene.add(sunAxisGroup);
+
+            // 4. 지구 공전 궤도선
+            earthOrbitLine = createOrbitRing(state.EARTH_ORBIT_RADIUS, 0x38bdf8, 0.42, 160);
+            scene.add(earthOrbitLine);
+
+            // 5. 지구 시스템 그룹 (태양 주위를 이동하되, 자전축 방향은 우주 공간 기준으로 일정하게 유지!)
+            earthSystemGroup = new THREE.Group();
+            scene.add(earthSystemGroup);
+
+            // 23.5도 기울어진 지구 자전축 그룹
+            earthTiltGroup = new THREE.Group();
+            earthTiltGroup.rotation.z = -state.EARTH_TILT_RAD;
+            earthSystemGroup.add(earthTiltGroup);
+
+            // 지구 본체
+            const earthGeo = new THREE.SphereGeometry(state.EARTH_RADIUS, 48, 48);
+            const earthMat = new THREE.MeshStandardMaterial({
+                map: createEarthTexture(),
+                roughness: 0.72,
+                metalness: 0.08
+            });
+            earthMesh = new THREE.Mesh(earthGeo, earthMat);
+            earthTiltGroup.add(earthMesh);
+
+            // 지구 구름층
+            const cloudGeo = new THREE.SphereGeometry(state.EARTH_RADIUS * 1.022, 40, 40);
+            const cloudMat = new THREE.MeshStandardMaterial({
+                map: createCloudsTexture(),
+                transparent: true,
+                opacity: 0.85,
+                depthWrite: false,
+                roughness: 0.9
+            });
+            earthClouds = new THREE.Mesh(cloudGeo, cloudMat);
+            earthTiltGroup.add(earthClouds);
+
+            // 지구 대기권 푸른 발광 효과 (Halo)
+            const atmoGeo = new THREE.SphereGeometry(state.EARTH_RADIUS * 1.1, 32, 32);
+            const atmoMat = new THREE.MeshBasicMaterial({
+                color: 0x38bdf8,
+                transparent: true,
+                opacity: 0.14,
+                side: THREE.BackSide,
+                blending: THREE.AdditiveBlending
+            });
+            earthTiltGroup.add(new THREE.Mesh(atmoGeo, atmoMat));
+
+            // 지구 자전축 가이드
+            earthAxisGroup = createAxisIndicator(state.EARTH_RADIUS, 0x38bdf8, true);
+            earthTiltGroup.add(earthAxisGroup);
+
+            // 6. 달 공전 궤도 그룹 (지구 공전면 대비 5.14° 기울임)
+            moonOrbitTiltGroup = new THREE.Group();
+            moonOrbitTiltGroup.rotation.x = state.MOON_ORBIT_INCLINATION;
+            earthSystemGroup.add(moonOrbitTiltGroup);
+
+            moonOrbitLine = createOrbitRing(state.MOON_ORBIT_RADIUS, 0xcbd5e1, 0.35, 96);
+            moonOrbitTiltGroup.add(moonOrbitLine);
+
+            // 달 그룹 및 본체
+            moonGroup = new THREE.Group();
+            moonOrbitTiltGroup.add(moonGroup);
+
+            const moonGeo = new THREE.SphereGeometry(state.MOON_RADIUS, 36, 36);
+            const moonMat = new THREE.MeshStandardMaterial({
+                map: createMoonTexture(),
+                roughness: 0.92,
+                metalness: 0.02
+            });
+            moonMesh = new THREE.Mesh(moonGeo, moonMat);
+            moonGroup.add(moonMesh);
+
+            // 달의 동주기 자전 확인용 미세 마커 (항상 지구를 바라보는 면에 배치)
+            const markerGeo = new THREE.SphereGeometry(state.MOON_RADIUS * 0.16, 12, 12);
+            const markerMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
+            const tidalMarker = new THREE.Mesh(markerGeo, markerMat);
+            tidalMarker.position.set(-state.MOON_RADIUS * 0.96, 0, 0);
+            moonMesh.add(tidalMarker);
+
+            // 달 자전축 가이드
+            moonAxisGroup = createAxisIndicator(state.MOON_RADIUS, 0xe2e8f0, false);
+            moonGroup.add(moonAxisGroup);
+
+            // 7. 모션그래픽 궤적(Trail) 라인 초기화
+            earthTrailLine = createDynamicTrail(MAX_EARTH_TRAIL, 0x38bdf8, 0.65);
+            scene.add(earthTrailLine);
+
+            moonTrailLine = createDynamicTrail(MAX_MOON_TRAIL, 0xf8fafc, 0.42);
+            scene.add(moonTrailLine);
+
+            // 초기 위치 세팅
+            updateCelestialPositions(0);
+        }
+
+        /**
+         * 동적 궤적(Trail) 라인 객체 생성
+         */
+        function createDynamicTrail(maxPoints, colorHex, opacity) {
+            const positions = new Float32Array(maxPoints * 3);
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geo.setDrawRange(0, 0);
+            const mat = new THREE.LineBasicMaterial({
+                color: colorHex,
+                transparent: true,
+                opacity: opacity
+            });
+            return new THREE.Line(geo, mat);
+        }
+
+        /**
+         * 궤적 배열에 최신 월드 좌표 추가
+         */
+        function pushTrailPoint(trailLine, arr, maxLen, worldVec) {
+            arr.push(worldVec.x, worldVec.y, worldVec.z);
+            if (arr.length > maxLen * 3) {
+                arr.splice(0, 3);
+            }
+            const posAttr = trailLine.geometry.attributes.position;
+            for (let i = 0; i < arr.length; i++) {
+                posAttr.array[i] = arr[i];
+            }
+            posAttr.needsUpdate = true;
+            trailLine.geometry.setDrawRange(0, arr.length / 3);
+        }
+
+        /**
+         * 궤적 초기화
+         */
+        function clearTrails() {
+            earthTrailPositions = [];
+            moonTrailPositions = [];
+            if (earthTrailLine) earthTrailLine.geometry.setDrawRange(0, 0);
+            if (moonTrailLine) moonTrailLine.geometry.setDrawRange(0, 0);
+        }
+
+        // =========================================================================
+        // 3. 천체 운동 물리 업데이트 & HUD 동기화
+        // =========================================================================
+
+        const _earthWorldPos = new THREE.Vector3();
+        const _moonWorldPos = new THREE.Vector3();
+        const _sunWorldPos = new THREE.Vector3(0, 0, 0);
+
+        function updateCelestialPositions(dt) {
+            if (state.isPlaying && dt > 0) {
+                const effDt = dt * state.speed;
+
+                if (!state.realisticRatio) {
+                    // [모션그래픽 균형 비율] 자전과 공전이 모두 한눈에 시원하게 관찰되도록 구성
+                    state.sunRotation += effDt * 0.45;
+                    state.earthOrbitAngle += effDt * 0.16;      // 약 39초에 1공전
+                    state.earthRotation += effDt * 2.4;         // 약 2.6초에 1자전
+                    state.moonOrbitAngle += effDt * 0.85;       // 약 7.4초에 1공전
+                    state.simulatedDays += effDt * (365.25 * 0.16 / (Math.PI * 2));
+                } else {
+                    // [실제 천문 주기 비율] 1초 = 실제 2.5일 (1년=365.25일, 달 공전=27.32일, 태양 자전=25.4일)
+                    const daysPerSec = 2.5;
+                    const dDays = effDt * daysPerSec;
+                    state.simulatedDays += dDays;
+                    state.earthRotation += (dDays / 1.0) * Math.PI * 2;
+                    state.earthOrbitAngle += (dDays / 365.25) * Math.PI * 2;
+                    state.moonOrbitAngle += (dDays / 27.32) * Math.PI * 2;
+                    state.sunRotation += (dDays / 25.38) * Math.PI * 2;
+                }
+            }
+
+            // 1. 태양 자전 및 코로나 미세 맥동
+            sunMesh.rotation.y = state.sunRotation;
+            const pulse = 1 + Math.sin(performance.now() * 0.0025) * 0.035;
+            sunCorona.scale.set(state.SUN_RADIUS * 3.8 * pulse, state.SUN_RADIUS * 3.8 * pulse, 1);
+
+            // 2. 지구 공전 위치 (반시계 방향: X = cos, Z = -sin)
+            const ex = Math.cos(state.earthOrbitAngle) * state.EARTH_ORBIT_RADIUS;
+            const ez = -Math.sin(state.earthOrbitAngle) * state.EARTH_ORBIT_RADIUS;
+            earthSystemGroup.position.set(ex, 0, ez);
+
+            // 3. 지구 자전 (서 -> 동, 반시계 방향) & 구름층 미세 차등 회전
+            earthMesh.rotation.y = state.earthRotation;
+            earthClouds.rotation.y = state.earthRotation * 1.08;
+
+            // 4. 달 공전 위치 (지구 중심 반시계 방향)
+            const mx = Math.cos(state.moonOrbitAngle) * state.MOON_ORBIT_RADIUS;
+            const mz = -Math.sin(state.moonOrbitAngle) * state.MOON_ORBIT_RADIUS;
+            moonGroup.position.set(mx, 0, mz);
+
+            // 5. 달의 동주기 자전: 달의 -X 방향(마커 위치)이 항상 지구 중심(0,0,0)을 향하도록 각도 동기화
+            moonMesh.rotation.y = state.moonOrbitAngle;
+
+            // 월드 좌표 갱신 (카메라 추적, 궤적, 라벨 투영용)
+            scene.updateMatrixWorld(true);
+            earthSystemGroup.getWorldPosition(_earthWorldPos);
+            moonGroup.getWorldPosition(_moonWorldPos);
+
+            // 궤적 샘플링 (재생 중일 때 일정 간격으로 기록)
+            if (state.isPlaying && dt > 0) {
+                trailSampleCounter++;
+                if (trailSampleCounter % 2 === 0) {
+                    pushTrailPoint(earthTrailLine, earthTrailPositions, MAX_EARTH_TRAIL, _earthWorldPos);
+                    pushTrailPoint(moonTrailLine, moonTrailPositions, MAX_MOON_TRAIL, _moonWorldPos);
+                }
+            }
+
+            // 실시간 천문 HUD 갱신 (달의 위상, 계절, 공전 각도)
+            updateAstronomyHUD();
+        }
+
+        /**
+         * 달의 위상(SVG) 및 계절, 경과 일수 실시간 계산 및 표시
+         */
+        function updateAstronomyHUD() {
+            // 1. 공전 각도 (0 ~ 360도)
+            const orbitDeg = ((THREE.MathUtils.radToDeg(state.earthOrbitAngle) % 360) + 360) % 360;
+            dom.hudOrbitDeg.textContent = `${Math.floor(orbitDeg)}°`;
+            dom.hudDays.textContent = Math.floor(state.simulatedDays).toLocaleString();
+
+            // 2. 북반구 계절 계산 (earthTiltGroup.rotation.z = -23.5° -> 북극이 +X 방향을 향함)
+            // 지구가 -X(180°)에 있을 때 북반구가 태양을 향해 기울어짐 -> 여름(하지)
+            // 지구가 +X(0°)에 있을 때 북반구가 태양 반대편 -> 겨울(동지)
+            // 반시계 공전: 0°(동지) -> 90°(춘분) -> 180°(하지) -> 270°(추분)
+            let seasonText = '';
+            let seasonColor = 'text-sky-300';
+            if (orbitDeg >= 315 || orbitDeg < 45) {
+                seasonText = '겨울 (동지)';
+                seasonColor = 'text-sky-300';
+            } else if (orbitDeg >= 45 && orbitDeg < 135) {
+                seasonText = '봄 (춘분)';
+                seasonColor = 'text-emerald-300';
+            } else if (orbitDeg >= 135 && orbitDeg < 225) {
+                seasonText = '여름 (하지)';
+                seasonColor = 'text-amber-300';
+            } else {
+                seasonText = '가을 (추분)';
+                seasonColor = 'text-orange-300';
+            }
+            dom.hudSeason.textContent = seasonText;
+            dom.hudSeason.className = `text-xs sm:text-sm font-bold ${seasonColor}`;
+
+            // 3. 달의 위상 각도 계산 (태양-지구-달 상대 각도)
+            // 지구에서 본 태양 방향 각도: earthOrbitAngle + PI
+            // 지구에서 본 달 방향 각도: moonOrbitAngle
+            // phaseAngle = 0: 삭(New), PI/2: 상현(First Quarter), PI: 보름(Full), 3PI/2: 하현(Last Quarter)
+            const sunDirFromEarth = state.earthOrbitAngle + Math.PI;
+            let phaseAngle = (state.moonOrbitAngle - sunDirFromEarth) % (Math.PI * 2);
+            if (phaseAngle < 0) phaseAngle += Math.PI * 2;
+            const phaseNorm = phaseAngle / (Math.PI * 2); // 0.0 ~ 1.0
+
+            let phaseName = '';
+            if (phaseNorm < 0.06 || phaseNorm >= 0.94) phaseName = '삭 (그믐)';
+            else if (phaseNorm < 0.21) phaseName = '초승달';
+            else if (phaseNorm < 0.29) phaseName = '상현달';
+            else if (phaseNorm < 0.44) phaseName = '상현망간';
+            else if (phaseNorm < 0.56) phaseName = '보름달 (망)';
+            else if (phaseNorm < 0.71) phaseName = '하현망간';
+            else if (phaseNorm < 0.79) phaseName = '하현달';
+            else phaseName = '그믐달';
+
+            dom.hudMoonPhase.textContent = phaseName;
+
+            // SVG 달 위상 경로 렌더링 (r=16, 중심 20,20)
+            updateMoonPhaseSVG(phaseNorm);
+        }
+
+        /**
+         * phaseNorm(0: 삭, 0.25: 상현, 0.5: 보름, 0.75: 하현)을 SVG Path로 변환
+         */
+        function updateMoonPhaseSVG(phaseNorm) {
+            const r = 16;
+            const cx = 20, cy = 20;
+            // cos(2*pi*phase)로 명암 경계선(타원)의 X 반지름 계산
+            const cosVal = Math.cos(phaseNorm * Math.PI * 2);
+            const rx = Math.abs(cosVal) * r;
+
+            let d = '';
+            if (phaseNorm <= 0.5) {
+                // 차오르는 달 (오른쪽이 밝음)
+                const sweepInner = phaseNorm < 0.25 ? 0 : 1;
+                d = `M ${cx} ${cy - r} A ${r} ${r} 0 0 1 ${cx} ${cy + r} A ${rx.toFixed(2)} ${r} 0 0 ${sweepInner} ${cx} ${cy - r} Z`;
+            } else {
+                // 기우는 달 (왼쪽이 밝음)
+                const sweepInner = phaseNorm < 0.75 ? 1 : 0;
+                d = `M ${cx} ${cy - r} A ${r} ${r} 0 0 0 ${cx} ${cy + r} A ${rx.toFixed(2)} ${r} 0 0 ${sweepInner} ${cx} ${cy - r} Z`;
+            }
+            dom.moonPhasePath.setAttribute('d', d);
+        }
+
+        // =========================================================================
+        // 4. 카메라 보간 & 3D->2D 라벨 투영
+        // =========================================================================
+
+        function updateCamera() {
+            // 선택된 카메라 모드에 따라 주시 대상(desiredLookAt) 설정
+            if (state.cameraMode === 'overview' || state.cameraMode === 'top') {
+                camControl.desiredLookAt.set(0, 0, 0);
+            } else if (state.cameraMode === 'earth') {
+                camControl.desiredLookAt.copy(_earthWorldPos);
+            } else if (state.cameraMode === 'moon') {
+                camControl.desiredLookAt.copy(_moonWorldPos);
+            }
+
+            // 부드러운 카메라 감속 보간 (Lerp)
+            const lerpFactor = 0.08;
+            camControl.theta += (camControl.targetTheta - camControl.theta) * lerpFactor;
+            camControl.phi += (camControl.targetPhi - camControl.phi) * lerpFactor;
+            camControl.radius += (camControl.targetRadius - camControl.radius) * lerpFactor;
+            camControl.currentLookAt.lerp(camControl.desiredLookAt, 0.1);
+
+            // 구면 좌표계 -> 직교 좌표계 변환
+            const sinPhi = Math.sin(camControl.phi);
+            const x = camControl.currentLookAt.x + camControl.radius * sinPhi * Math.sin(camControl.theta);
+            const y = camControl.currentLookAt.y + camControl.radius * Math.cos(camControl.phi);
+            const z = camControl.currentLookAt.z + camControl.radius * sinPhi * Math.cos(camControl.theta);
+
+            camera.position.set(x, y, z);
+            camera.lookAt(camControl.currentLookAt);
+        }
+
+        const _projVec = new THREE.Vector3();
+
+        /**
+         * 3D 천체 좌표를 화면 2D 좌표로 투영하여 라벨 위치 동기화
+         */
+        function updateLabels() {
+            if (!state.showLabels) {
+                dom.labelsLayer.style.opacity = '0';
+                return;
+            }
+            dom.labelsLayer.style.opacity = '1';
+
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+
+            projectLabel(dom.labelSun, _sunWorldPos, state.SUN_RADIUS * 1.45, w, h);
+            projectLabel(dom.labelEarth, _earthWorldPos, state.EARTH_RADIUS * 1.8, w, h);
+            projectLabel(dom.labelMoon, _moonWorldPos, state.MOON_RADIUS * 2.2, w, h);
+        }
+
+        function projectLabel(el, worldPos, yOffset, width, height) {
+            _projVec.copy(worldPos);
+            _projVec.y += yOffset;
+            _projVec.project(camera);
+
+            // 카메라 뒤쪽이면 숨김
+            if (_projVec.z > 1) {
+                el.style.opacity = '0';
+                return;
+            }
+            const x = (_projVec.x * 0.5 + 0.5) * width;
+            const y = (-_projVec.y * 0.5 + 0.5) * height;
+
+            el.style.opacity = '1';
+            el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%)`;
+        }
+
+        // =========================================================================
+        // 5. 사용자 입력(마우스/터치) 및 UI 컨트롤 바인딩
+        // =========================================================================
+
+        function applyCameraPreset(mode) {
+            state.cameraMode = mode;
+
+            // 버튼 활성화 스타일 갱신
+            document.querySelectorAll('.cam-btn').forEach(btn => {
+                if (btn.dataset.cam === mode) {
+                    btn.classList.add('btn-active');
+                    btn.classList.remove('text-slate-300');
+                } else {
+                    btn.classList.remove('btn-active');
+                    btn.classList.add('text-slate-300');
+                }
+            });
+
+            if (mode === 'overview') {
+                camControl.targetTheta = 0.55;
+                camControl.targetPhi = 1.05;
+                camControl.targetRadius = window.innerWidth < 640 ? 74 : 56;
+            } else if (mode === 'earth') {
+                camControl.targetPhi = 1.18;
+                camControl.targetRadius = window.innerWidth < 640 ? 18 : 14;
+            } else if (mode === 'moon') {
+                camControl.targetPhi = 1.25;
+                camControl.targetRadius = window.innerWidth < 640 ? 6.5 : 5.2;
+            } else if (mode === 'top') {
+                camControl.targetPhi = 0.08; // 수직에 가깝게 위에서 조감
+                camControl.targetRadius = window.innerWidth < 640 ? 85 : 68;
+            }
+        }
+
+        function setChipActive(el, active) {
+            if (active) {
+                el.classList.add('border-sky-400/50', 'bg-sky-500/20', 'text-sky-100');
+                el.classList.remove('border-white/15', 'bg-white/5', 'text-slate-300');
+            } else {
+                el.classList.remove('border-sky-400/50', 'bg-sky-500/20', 'text-sky-100');
+                el.classList.add('border-white/15', 'bg-white/5', 'text-slate-300');
+            }
+        }
+
+        function bindEvents() {
+            const canvasEl = renderer.domElement;
+
+            // 마우스 드래그 회전
+            canvasEl.addEventListener('mousedown', (e) => {
+                camControl.isDragging = true;
+                camControl.lastX = e.clientX;
+                camControl.lastY = e.clientY;
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!camControl.isDragging) return;
+                const dx = e.clientX - camControl.lastX;
+                const dy = e.clientY - camControl.lastY;
+                camControl.lastX = e.clientX;
+                camControl.lastY = e.clientY;
+
+                camControl.targetTheta -= dx * 0.0065;
+                camControl.targetPhi = THREE.MathUtils.clamp(
+                    camControl.targetPhi - dy * 0.0065,
+                    0.06,
+                    Math.PI - 0.06
+                );
+            });
+
+            window.addEventListener('mouseup', () => {
+                camControl.isDragging = false;
+            });
+
+            // 마우스 휠 확대/축소
+            canvasEl.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const zoomSpeed = camControl.targetRadius * 0.0012;
+                camControl.targetRadius = THREE.MathUtils.clamp(
+                    camControl.targetRadius + e.deltaY * zoomSpeed,
+                    3.2,
+                    140
+                );
+            }, { passive: false });
+
+            // 터치 드래그 회전 및 두 손가락 핀치 줌
+            canvasEl.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1) {
+                    camControl.isDragging = true;
+                    camControl.lastX = e.touches[0].clientX;
+                    camControl.lastY = e.touches[0].clientY;
+                } else if (e.touches.length === 2) {
+                    camControl.isDragging = false;
+                    const dx = e.touches[0].clientX - e.touches[1].clientX;
+                    const dy = e.touches[0].clientY - e.touches[1].clientY;
+                    camControl.pinchStartDist = Math.hypot(dx, dy);
+                    camControl.pinchStartRadius = camControl.targetRadius;
+                }
+            }, { passive: true });
+
+            canvasEl.addEventListener('touchmove', (e) => {
+                if (e.touches.length === 1 && camControl.isDragging) {
+                    const dx = e.touches[0].clientX - camControl.lastX;
+                    const dy = e.touches[0].clientY - camControl.lastY;
+                    camControl.lastX = e.touches[0].clientX;
+                    camControl.lastY = e.touches[0].clientY;
+
+                    camControl.targetTheta -= dx * 0.008;
+                    camControl.targetPhi = THREE.MathUtils.clamp(
+                        camControl.targetPhi - dy * 0.008,
+                        0.06,
+                        Math.PI - 0.06
+                    );
+                } else if (e.touches.length === 2 && camControl.pinchStartDist > 0) {
+                    e.preventDefault();
+                    const dx = e.touches[0].clientX - e.touches[1].clientX;
+                    const dy = e.touches[0].clientY - e.touches[1].clientY;
+                    const dist = Math.hypot(dx, dy);
+                    const scale = camControl.pinchStartDist / Math.max(dist, 10);
+                    camControl.targetRadius = THREE.MathUtils.clamp(
+                        camControl.pinchStartRadius * scale,
+                        3.2,
+                        140
+                    );
+                }
+            }, { passive: false });
+
+            canvasEl.addEventListener('touchend', () => {
+                camControl.isDragging = false;
+                camControl.pinchStartDist = 0;
+            });
+
+            // 창 크기 변경 대응 (반응형 캔버스)
+            window.addEventListener('resize', () => {
+                const container = document.getElementById('canvas-container');
+                if (!container || !camera || !renderer) return;
+                camera.aspect = container.clientWidth / container.clientHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(container.clientWidth, container.clientHeight);
+            });
+
+            // 카메라 프리셋 버튼들
+            document.querySelectorAll('.cam-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    applyCameraPreset(btn.dataset.cam);
+                });
+            });
+
+            // 재생 / 일시정지
+            dom.btnPlayPause.addEventListener('click', () => {
+                state.isPlaying = !state.isPlaying;
+                dom.iconPause.classList.toggle('hidden', !state.isPlaying);
+                dom.iconPlay.classList.toggle('hidden', state.isPlaying);
+            });
+
+            // 초기화 버튼
+            dom.btnReset.addEventListener('click', () => {
+                state.sunRotation = 0;
+                state.earthOrbitAngle = 0.4;
+                state.earthRotation = 0;
+                state.moonOrbitAngle = 1.8;
+                state.simulatedDays = 0;
+                state.speed = 1.0;
+                dom.speedSlider.value = '1.0';
+                dom.speedValue.textContent = '1.0x';
+                clearTrails();
+                applyCameraPreset('overview');
+                showToast('시뮬레이션과 카메라 시점을 초기화했습니다.');
+            });
+
+            // 속도 슬라이더
+            dom.speedSlider.addEventListener('input', (e) => {
+                state.speed = parseFloat(e.target.value);
+                dom.speedValue.textContent = `${state.speed.toFixed(1)}x`;
+            });
+
+            // 궤도선 토글
+            dom.toggleOrbits.addEventListener('click', () => {
+                state.showOrbits = !state.showOrbits;
+                earthOrbitLine.visible = state.showOrbits;
+                moonOrbitLine.visible = state.showOrbits;
+                setChipActive(dom.toggleOrbits, state.showOrbits);
+            });
+
+            // 자전축 토글
+            dom.toggleAxes.addEventListener('click', () => {
+                state.showAxes = !state.showAxes;
+                sunAxisGroup.visible = state.showAxes;
+                earthAxisGroup.visible = state.showAxes;
+                moonAxisGroup.visible = state.showAxes;
+                setChipActive(dom.toggleAxes, state.showAxes);
+            });
+
+            // 궤적(트레일) 토글
+            dom.toggleTrails.addEventListener('click', () => {
+                state.showTrails = !state.showTrails;
+                earthTrailLine.visible = state.showTrails;
+                moonTrailLine.visible = state.showTrails;
+                setChipActive(dom.toggleTrails, state.showTrails);
+            });
+
+            // 라벨 토글
+            dom.toggleLabels.addEventListener('click', () => {
+                state.showLabels = !state.showLabels;
+                setChipActive(dom.toggleLabels, state.showLabels);
+            });
+
+            // 비율 모드 토글 (모션그래픽 균형 vs 실제 천문 주기)
+            dom.toggleRatio.addEventListener('click', () => {
+                state.realisticRatio = !state.realisticRatio;
+                dom.toggleRatio.textContent = state.realisticRatio ? '실제 주기' : '모션 비율';
+                setChipActive(dom.toggleRatio, state.realisticRatio);
+                clearTrails();
+                showToast(
+                    state.realisticRatio
+                        ? '실제 천문 주기 비율(1년=365.25일, 달 공전=27.3일)로 전환했습니다.'
+                        : '자전과 공전을 한눈에 보는 모션그래픽 비율로 전환했습니다.'
+                );
+            });
+
+            // 정보 패널 열기 / 닫기
+            let infoOpen = false;
+            const toggleInfo = (open) => {
+                infoOpen = open;
+                if (infoOpen) {
+                    dom.infoPanel.classList.remove('opacity-0', 'pointer-events-none', 'translate-x-4');
+                    dom.infoPanel.classList.add('opacity-100', 'pointer-events-auto', 'translate-x-0');
+                } else {
+                    dom.infoPanel.classList.add('opacity-0', 'pointer-events-none', 'translate-x-4');
+                    dom.infoPanel.classList.remove('opacity-100', 'pointer-events-auto', 'translate-x-0');
+                }
+            };
+            dom.btnToggleInfo.addEventListener('click', () => toggleInfo(!infoOpen));
+            dom.btnCloseInfo.addEventListener('click', () => toggleInfo(false));
+
+            // 스페이스바로 간편 재생/일시정지
+            window.addEventListener('keydown', (e) => {
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    dom.btnPlayPause.click();
+                }
+            });
+        }
+
+        // =========================================================================
+        // 6. 메인 애니메이션 루프 & 초기화 실행
+        // =========================================================================
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.05); // 탭 전환 시 큰 델타 방지
+
+            updateCelestialPositions(dt);
+            updateCamera();
+            renderer.render(scene, camera);
+            updateLabels();
+        }
+
+        window.onload = function () {
+            try {
+                // DOM 참조 캐싱
+                dom.labelsLayer = document.getElementById('labels-layer');
+                dom.labelSun = document.getElementById('label-sun');
+                dom.labelEarth = document.getElementById('label-earth');
+                dom.labelMoon = document.getElementById('label-moon');
+                dom.hudMoonPhase = document.getElementById('hud-moon-phase');
+                dom.hudSeason = document.getElementById('hud-season');
+                dom.hudOrbitDeg = document.getElementById('hud-orbit-deg');
+                dom.hudDays = document.getElementById('hud-days');
+                dom.moonPhasePath = document.getElementById('moon-phase-path');
+                dom.btnPlayPause = document.getElementById('btn-play-pause');
+                dom.iconPause = document.getElementById('icon-pause');
+                dom.iconPlay = document.getElementById('icon-play');
+                dom.btnReset = document.getElementById('btn-reset');
+                dom.speedSlider = document.getElementById('speed-slider');
+                dom.speedValue = document.getElementById('speed-value');
+                dom.toggleOrbits = document.getElementById('toggle-orbits');
+                dom.toggleAxes = document.getElementById('toggle-axes');
+                dom.toggleTrails = document.getElementById('toggle-trails');
+                dom.toggleLabels = document.getElementById('toggle-labels');
+                dom.toggleRatio = document.getElementById('toggle-ratio');
+                dom.btnToggleInfo = document.getElementById('btn-toggle-info');
+                dom.btnCloseInfo = document.getElementById('btn-close-info');
+                dom.infoPanel = document.getElementById('info-panel');
+                dom.toastBox = document.getElementById('toast-box');
+
+                if (typeof THREE === 'undefined') {
+                    throw new Error('Three.js 라이브러리를 불러오지 못했습니다.');
+                }
+
+                initScene();
+                bindEvents();
+                applyCameraPreset('overview');
+                animate();
+            } catch (err) {
+                console.error('시뮬레이션 초기화 오류:', err);
+                const container = document.getElementById('canvas-container');
+                container.innerHTML = `
+                    <div class="w-full h-full flex items-center justify-center p-6 text-center">
+                        <div class="glass-panel rounded-2xl p-6 max-w-md">
+                            <h2 class="text-lg font-bold text-rose-400 mb-2">3D 그래픽을 시작할 수 없습니다</h2>
+                            <p class="text-sm text-slate-300">브라우저의 WebGL 지원 여부를 확인해 주세요. (${err.message})</p>
+                        </div>
+                    </div>
+                `;
+            }
+        };
+    </script>
+</body>
+</html>
