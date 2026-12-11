@@ -75,7 +75,7 @@
 | **버전** | `v1.1.0` |
 | **개발일자** | 2026-12-11 |
 | **개발자** | [개발자 이름 또는 닉네임 입력] |
-| **개발 지원 AI 모델** | Gemini 3.1 Pro | ★제미나이 Canvas (Neon 높음)★
+| **개발 지원 AI 모델** | Gemini 3.1 Pro ★제미나이 Canvas (Neon 높음)★ | 
 | **기술 스택** | HTML5 Canvas, Vanilla JavaScript (ES6+), Tailwind CSS, Tone.js, Font Awesome |
 
 ### 📝 업데이트 내역 (Changelog)
