@@ -1,1 +1,3002 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>L을 가져가 (Take the L) 3D 댄스 스튜디오</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700;900&family=Outfit:wght@600;800;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --accent-pink: #ff2e93;
+            --accent-cyan: #00f0ff;
+            --accent-gold: #ffd166;
+        }
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background: radial-gradient(circle at top left, #17122b 0%, #090912 55%, #05050a 100%);
+            color: #f8fafc;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .font-display {
+            font-family: 'Outfit', 'Black Han Sans', sans-serif;
+        }
+        /* 9:16 Phone Stage Frame */
+        .stage-frame {
+            aspect-ratio: 9 / 16;
+            max-height: calc(100vh - 110px);
+            width: auto;
+            max-width: 100%;
+            box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.12), 0 0 40px rgba(139, 92, 246, 0.2);
+        }
+        @media (max-width: 1023px) {
+            .stage-frame {
+                max-height: 68vh;
+                width: auto;
+            }
+        }
+        #stageCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            touch-action: none;
+            cursor: grab;
+        }
+        #stageCanvas:active {
+            cursor: grabbing;
+        }
+        /* Glass Panel */
+        .glass-panel {
+            background: rgba(18, 20, 36, 0.78);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+        }
+        /* Custom Button Glows */
+        .btn-primary {
+            background: linear-gradient(135deg, #ec4899 0%, #8b5cf6 50%, #06b6d4 100%);
+            background-size: 200% 200%;
+            transition: all 0.25s ease;
+        }
+        .btn-primary:hover {
+            background-position: right center;
+            transform: translateY(-1px);
+            box-shadow: 0 10px 25px -5px rgba(236, 72, 153, 0.45);
+        }
+        .btn-record {
+            background: linear-gradient(135deg, #ef4444 0%, #f97316 100%);
+            transition: all 0.25s ease;
+        }
+        .btn-record:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 10px 25px -5px rgba(239, 68, 68, 0.5);
+        }
+        .btn-active-chip {
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.35), rgba(236, 72, 153, 0.35));
+            border-color: rgba(236, 72, 153, 0.85) !important;
+            box-shadow: 0 0 18px rgba(236, 72, 153, 0.28);
+        }
+        .scene-card-active {
+            background: linear-gradient(90deg, rgba(139, 92, 246, 0.32) 0%, rgba(236, 72, 153, 0.22) 100%);
+            border-color: rgba(244, 114, 182, 0.9) !important;
+            transform: translateX(3px);
+        }
+        /* Recording pulse */
+        @keyframes recPulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.35; transform: scale(0.85); }
+        }
+        .rec-dot {
+            animation: recPulse 1s infinite ease-in-out;
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.03);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.18);
+            border-radius: 999px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
 
+    <!-- Top Header -->
+    <header class="w-full px-4 py-3 border-b border-white/10 bg-black/30 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-pink-500 via-purple-500 to-cyan-400 flex items-center justify-center font-black text-white shadow-lg text-lg">
+                    L
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-extrabold tracking-tight bg-gradient-to-r from-white via-pink-200 to-cyan-200 bg-clip-text text-transparent">
+                        L을 가져가 3D 댄스 스튜디오
+                    </h1>
+                    <p class="text-[11px] text-slate-400">권루트 챌린지 · 5장면 맞춤 안무 · 9:16 MP4 저장</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <span id="audioStatusBadge" class="text-xs px-2.5 py-1 rounded-full bg-slate-800/90 border border-white/10 text-slate-300 flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    <span>음원 준비 중...</span>
+                </span>
+                <button id="resetCamBtn" class="text-xs px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-slate-200 transition flex items-center gap-1">
+                    <span>🎥</span>
+                    <span class="hidden sm:inline">카메라 초기화</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Studio Workspace -->
+    <main class="flex-1 w-full max-w-7xl mx-auto p-3 sm:p-5 flex flex-col lg:flex-row items-center lg:items-start justify-center gap-5">
+
+        <!-- LEFT: 9:16 Dance Stage Viewport -->
+        <section class="flex flex-col items-center justify-center w-full lg:w-auto lg:sticky lg:top-20">
+            <div class="relative stage-frame rounded-3xl overflow-hidden bg-slate-950 select-none">
+                <!-- Composited 720x1280 9:16 Canvas (3D + Lyrics + VFX) -->
+                <canvas id="stageCanvas" width="720" height="1280"></canvas>
+
+                <!-- Floating Recording Badge (Outside exported video canvas) -->
+                <div id="recordingOverlayBadge" class="hidden absolute top-3 left-3 z-20 px-3 py-1.5 rounded-full bg-red-600/90 backdrop-blur-md text-white text-xs font-bold flex items-center gap-2 shadow-lg border border-red-300/40">
+                    <span class="w-2.5 h-2.5 rounded-full bg-white rec-dot"></span>
+                    <span id="recTimerText">REC 00:00</span>
+                </div>
+
+                <!-- Floating Ratio Badge -->
+                <div class="absolute top-3 right-3 z-10 px-2.5 py-1 rounded-full bg-black/50 backdrop-blur-md text-[10px] font-bold text-slate-200 border border-white/15 pointer-events-none">
+                    9:16 HD
+                </div>
+
+                <!-- Interactive Drag Hint -->
+                <div id="dragHint" class="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 px-3 py-1 rounded-full bg-black/45 backdrop-blur-sm text-[11px] text-slate-200/80 border border-white/10 pointer-events-none transition-opacity duration-700">
+                    👆 드래그하여 360° 각도 조절
+                </div>
+            </div>
+
+            <!-- Compact Stage Timeline Progress Bar -->
+            <div class="w-full max-w-[400px] mt-3 px-1">
+                <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1">
+                    <span id="timeCurrentLabel">0:00</span>
+                    <span id="currentSceneBadge" class="font-bold text-pink-300">장면 1 / 5</span>
+                    <span id="timeTotalLabel">0:15</span>
+                </div>
+                <div id="progressBarTrack" class="w-full h-2.5 rounded-full bg-slate-800/90 overflow-hidden cursor-pointer relative border border-white/10 flex">
+                    <!-- 5 Scene Segment Indicators -->
+                    <div id="progressBarFill" class="h-full bg-gradient-to-r from-cyan-400 via-pink-500 to-amber-400 transition-all duration-75" style="width: 0%"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- RIGHT: Control Deck -->
+        <section class="w-full lg:w-[460px] xl:w-[500px] flex flex-col gap-4">
+
+            <!-- 1. Playback & MP4 Export Controls -->
+            <div class="glass-panel rounded-3xl p-4 shadow-xl">
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <button id="playPauseBtn" class="col-span-2 btn-primary text-white font-bold py-3 px-4 rounded-2xl flex items-center justify-center gap-2 text-sm shadow-lg active:scale-95">
+                        <span id="playIcon" class="text-base">▶</span>
+                        <span id="playText">전체 춤 재생</span>
+                    </button>
+                    <button id="restartBtn" class="bg-slate-800/90 hover:bg-slate-700 text-slate-100 font-semibold py-3 px-3 rounded-2xl border border-white/10 flex items-center justify-center gap-1.5 text-xs transition active:scale-95">
+                        <span>⏮</span>
+                        <span>처음부터</span>
+                    </button>
+                    <button id="loopModeBtn" class="bg-slate-800/90 hover:bg-slate-700 text-slate-200 font-semibold py-3 px-3 rounded-2xl border border-white/10 flex items-center justify-center gap-1.5 text-xs transition active:scale-95" title="현재 장면만 반복 미리보기">
+                        <span id="loopModeIcon">🔁</span>
+                        <span id="loopModeText">전체 재생</span>
+                    </button>
+                </div>
+
+                <!-- MP4 Save Button -->
+                <div class="mt-3 flex flex-col sm:flex-row gap-2.5">
+                    <button id="recordMp4Btn" class="flex-1 btn-record text-white font-extrabold py-3.5 px-4 rounded-2xl flex items-center justify-center gap-2 text-sm shadow-lg active:scale-95">
+                        <span id="recordBtnIcon">🎬</span>
+                        <span id="recordBtnText">9:16 MP4 영상 저장하기</span>
+                    </button>
+                    <button id="audioModeToggleBtn" class="sm:w-auto px-3.5 py-2.5 rounded-2xl bg-slate-800/80 hover:bg-slate-700 border border-white/10 text-xs text-slate-300 flex items-center justify-center gap-1.5 transition" title="원곡 MP3 또는 내장 리듬 비트 전환">
+                        <span id="audioSourceIcon">🎵</span>
+                        <span id="audioSourceText">원곡 MP3</span>
+                    </button>
+                </div>
+                <p id="recordHelperText" class="text-[11px] text-slate-400 mt-2 text-center">
+                    버튼을 누르면 1장면부터 5장면까지 노래와 함께 9:16 고화질 영상으로 자동 녹화 후 저장됩니다.
+                </p>
+            </div>
+
+            <!-- 2. Character Selection -->
+            <div class="glass-panel rounded-3xl p-4 shadow-xl">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                        <span>🕺</span> 캐릭터 선택 <span class="text-[11px] font-normal text-slate-400">(의상 & 리얼 휴머노이드)</span>
+                    </h2>
+                    <span id="activeCharName" class="text-xs font-bold text-cyan-300 bg-cyan-500/15 px-2.5 py-0.5 rounded-full border border-cyan-400/30">강아지</span>
+                </div>
+                <div id="characterGrid" class="grid grid-cols-5 gap-2">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+
+            <!-- 3. Props / Accessories Selection -->
+            <div class="glass-panel rounded-3xl p-4 shadow-xl">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                        <span>✨</span> 소품 장착 <span class="text-[11px] font-normal text-slate-400">(중복 착용 가능)</span>
+                    </h2>
+                    <button id="clearPropsBtn" class="text-[11px] text-slate-400 hover:text-pink-300 transition underline">모두 해제</button>
+                </div>
+                <div id="propsGrid" class="grid grid-cols-4 gap-2">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+
+            <!-- 4. 5 Scenes Choreography Selector -->
+            <div class="glass-panel rounded-3xl p-4 shadow-xl">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                        <span>🎬</span> 5장면 가사 & 맞춤 안무
+                    </h2>
+                    <span class="text-[11px] text-slate-400">터치하여 장면 이동</span>
+                </div>
+                <div id="sceneList" class="flex flex-col gap-2">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+
+            <!-- 5. Collapsible Timing & Audio Settings -->
+            <details class="glass-panel rounded-3xl p-4 shadow-xl group">
+                <summary class="text-xs font-bold text-slate-300 cursor-pointer flex items-center justify-between list-none">
+                    <span class="flex items-center gap-2"><span>⚙️</span> 노래 싱크(장면 전환 타이밍) 및 볼륨 미세조정</span>
+                    <span class="text-slate-400 group-open:rotate-180 transition-transform">▼</span>
+                </summary>
+                <div class="mt-3 pt-3 border-t border-white/10 space-y-3">
+                    <div class="flex items-center justify-between gap-3">
+                        <label class="text-xs text-slate-300">볼륨</label>
+                        <input id="volumeSlider" type="range" min="0" max="1" step="0.05" value="0.9" class="flex-1 accent-pink-500">
+                        <span id="volumeLabel" class="text-xs text-slate-400 w-9 text-right">90%</span>
+                    </div>
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-xs text-slate-300">장면 시작 시간 (초)</span>
+                            <button id="resetTimingBtn" class="text-[11px] text-cyan-300 hover:underline">기본값 복원</button>
+                        </div>
+                        <div id="timingInputsGrid" class="grid grid-cols-5 gap-1.5">
+                            <!-- Timing inputs -->
+                        </div>
+                        <p class="text-[10px] text-slate-400 mt-1.5">노래 가사 박자에 맞춰 각 장면의 시작 초(sec)를 자유롭게 조정할 수 있습니다.</p>
+                    </div>
+                </div>
+            </details>
+
+        </section>
+    </main>
+
+    <!-- Exported Video Preview Modal -->
+    <div id="exportModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl max-w-md w-full p-5 border border-white/15 shadow-2xl flex flex-col items-center">
+            <div class="w-full flex items-center justify-between mb-3">
+                <h3 class="text-base font-extrabold text-white flex items-center gap-2">
+                    <span>🎉</span> 9:16 댄스 영상 저장 완료!
+                </h3>
+                <button id="closeModalBtn" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center">✕</button>
+            </div>
+            <div class="w-full max-w-[260px] aspect-[9/16] rounded-2xl overflow-hidden bg-black border border-white/15 shadow-lg mb-4">
+                <video id="exportedVideoPreview" controls playsinline loop class="w-full h-full object-cover"></video>
+            </div>
+            <p id="exportFormatInfo" class="text-xs text-slate-300 text-center mb-4"></p>
+            <div class="w-full flex gap-2.5">
+                <a id="downloadVideoLink" download="take-the-l-9x16.mp4" class="flex-1 btn-primary text-white font-bold py-3 px-4 rounded-2xl text-center text-sm flex items-center justify-center gap-2">
+                    <span>⬇️</span> 영상 다시 저장
+                </a>
+                <button id="closeModalBtn2" class="px-4 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm border border-white/10">
+                    닫기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2"></div>
+
+    <!-- Hidden Audio Element -->
+    <audio id="bgAudio" crossorigin="anonymous" preload="auto" playsinline></audio>
+
+    <script>
+    /**
+     * ============================================================================
+     * "L을 가져가 (Take the L)" 3D Dance Studio
+     * - 5 Humanoid Animal Characters wearing realistic streetwear clothes
+     * - 4 Toggleable 3D Props (Headphones, Sunglasses, Cap, Ribbon)
+     * - 5 Choreographed Scenes matching each lyric line
+     * - 9:16 HD Compositing Canvas + Real-time MP4 Export with Audio
+     * ============================================================================
+     */
+
+    // ----------------------------------------------------------------------------
+    // 1. CONFIGURATION & DATA
+    // ----------------------------------------------------------------------------
+    const SONG_URL = "https://it1004.github.io/games/files/take-l.mp3";
+    const CANVAS_W = 720;
+    const CANVAS_H = 1280; // Exact 9:16 HD portrait resolution
+
+    const SCENES = [
+        {
+            id: 0,
+            num: 1,
+            lyric: "1, 2, 3, 4",
+            subtitle: "카운트다운 리듬 바운스",
+            danceTag: "카운트다운 힙합 스텝",
+            color: "#38bdf8",
+            accent: "#a855f7",
+            bgTop: "#0f172a",
+            bgBottom: "#31104a",
+            lightColor: 0x38bdf8,
+            rimColor: 0xc084fc,
+            ratioStart: 0.00,
+            defaultStart: 0.0
+        },
+        {
+            id: 1,
+            num: 2,
+            lyric: "L을 가져가 크림 치즈 허니",
+            subtitle: "Take the L + 크림허니 웨이브",
+            danceTag: "L-댄스 & 허니 웨이브",
+            color: "#fbbf24",
+            accent: "#f59e0b",
+            bgTop: "#2b1908",
+            bgBottom: "#4c260a",
+            lightColor: 0xffd166,
+            rimColor: 0xff9f1c,
+            ratioStart: 0.16,
+            defaultStart: 2.3
+        },
+        {
+            id: 2,
+            num: 3,
+            lyric: "L을 가져가 크리스 크로스",
+            subtitle: "Take the L + X자 크리스 크로스 점프",
+            danceTag: "L-댄스 & X-크로스 스텝",
+            color: "#f43f5e",
+            accent: "#06b6d4",
+            bgTop: "#280923",
+            bgBottom: "#0a2540",
+            lightColor: 0xff2e93,
+            rimColor: 0x00f0ff,
+            ratioStart: 0.38,
+            defaultStart: 5.5
+        },
+        {
+            id: 3,
+            num: 4,
+            lyric: "L을 가져가 야채",
+            subtitle: "Take the L + 톡톡 야채 찹 & 파워 플렉스",
+            danceTag: "L-댄스 & 야채 찹·플렉스",
+            color: "#4ade80",
+            accent: "#a3e635",
+            bgTop: "#072617",
+            bgBottom: "#1e3a16",
+            lightColor: 0x4ade80,
+            rimColor: 0xbef264,
+            ratioStart: 0.60,
+            defaultStart: 8.6
+        },
+        {
+            id: 4,
+            num: 5,
+            lyric: "L을 가져가 셀카",
+            subtitle: "Take the L + 스마트폰 브이 셀카 포즈!",
+            danceTag: "L-댄스 & 브이 셀카 찰칵",
+            color: "#f472b6",
+            accent: "#fb7185",
+            bgTop: "#2e0b29",
+            bgBottom: "#4a1232",
+            lightColor: 0xf472b6,
+            rimColor: 0xfef08a,
+            ratioStart: 0.80,
+            defaultStart: 11.4
+        }
+    ];
+
+    const CHARACTERS = [
+        {
+            id: "dog",
+            name: "강아지",
+            emoji: "🐶",
+            desc: "스트릿 골든 시바",
+            furMain: "#d99b52",
+            furLight: "#f6e0be",
+            furDark: "#9c6228",
+            eyeColor: "#4a2c11",
+            hoodieColor: "#dc2626",
+            hoodieAccent: "#fef2f2",
+            pantsColor: "#25416b",
+            shoeColor: "#f8fafc",
+            shoeAccent: "#ef4444"
+        },
+        {
+            id: "cat",
+            name: "고양이",
+            emoji: "🐱",
+            desc: "시크 랙돌 캣",
+            furMain: "#e2ded9",
+            furLight: "#ffffff",
+            furDark: "#646875",
+            eyeColor: "#10b981",
+            hoodieColor: "#7c3aed",
+            hoodieAccent: "#e9d5ff",
+            pantsColor: "#1f2937",
+            shoeColor: "#111827",
+            shoeAccent: "#a78bfa"
+        },
+        {
+            id: "rabbit",
+            name: "토끼",
+            emoji: "🐰",
+            desc: "힙합 화이트 버니",
+            furMain: "#f5f3f0",
+            furLight: "#ffffff",
+            furDark: "#f9a8d4",
+            eyeColor: "#be185d",
+            hoodieColor: "#0ea5e9",
+            hoodieAccent: "#e0f2fe",
+            pantsColor: "#334155",
+            shoeColor: "#ffffff",
+            shoeAccent: "#38bdf8"
+        },
+        {
+            id: "panda",
+            name: "판다",
+            emoji: "🐼",
+            desc: "스웨그 자이언트 판다",
+            furMain: "#f8fafc",
+            furLight: "#ffffff",
+            furDark: "#18181b",
+            eyeColor: "#27272a",
+            hoodieColor: "#18181b",
+            hoodieAccent: "#fbbf24",
+            pantsColor: "#27272a",
+            shoeColor: "#fbbf24",
+            shoeAccent: "#18181b"
+        },
+        {
+            id: "penguin",
+            name: "펭귄",
+            emoji: "🐧",
+            desc: "테크웨어 황제펭귄",
+            furMain: "#1e293b",
+            furLight: "#f8fafc",
+            furDark: "#fbbf24",
+            eyeColor: "#0284c7",
+            hoodieColor: "#0284c7",
+            hoodieAccent: "#bae6fd",
+            pantsColor: "#0f172a",
+            shoeColor: "#f97316",
+            shoeAccent: "#ffffff"
+        }
+    ];
+
+    const PROPS_LIST = [
+        { id: "headphones", name: "헤드폰", emoji: "🎧" },
+        { id: "sunglasses", name: "썬그라스", emoji: "🕶️" },
+        { id: "hat", name: "모자", emoji: "🧢" },
+        { id: "ribbon", name: "리본", emoji: "🎀" }
+    ];
+
+    // ----------------------------------------------------------------------------
+    // 2. GLOBAL APPLICATION STATE
+    // ----------------------------------------------------------------------------
+    const state = {
+        selectedCharacter: "dog",
+        activeProps: {
+            headphones: false,
+            sunglasses: false,
+            hat: false,
+            ribbon: false
+        },
+        isPlaying: false,
+        loopSingleScene: false,
+        currentSceneIndex: 0,
+        currentTime: 0,
+        songDuration: 14.5, // Updated dynamically once take-l.mp3 metadata loads
+        sceneStarts: [0.0, 2.3, 5.5, 8.6, 11.4],
+        useFallbackBeat: false,
+        mp3Loaded: false,
+        audioVolume: 0.9,
+        beatEnergy: 0,
+        // Camera orbit controls
+        camYaw: 0,
+        camPitch: 0.08,
+        camTargetYaw: 0,
+        camTargetPitch: 0.08,
+        isDragging: false,
+        dragStartX: 0,
+        dragStartY: 0,
+        // Recording state
+        isRecording: false,
+        recordStartTime: 0,
+        mediaRecorder: null,
+        recordedChunks: [],
+        lastBlobUrl: null,
+        // Animation timer
+        lastFrameTs: 0,
+        idleClock: 0,
+        flashAlpha: 0,
+        lastFlashSnap: -1
+    };
+
+    // ----------------------------------------------------------------------------
+    // 3. PROCEDURAL TEXTURES FOR REALISM (FUR, FABRIC, DENIM, STAGE)
+    // ----------------------------------------------------------------------------
+    function createNoiseTexture(baseHex, accentHex, mode = "fabric") {
+        const c = document.createElement("canvas");
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = baseHex;
+        ctx.fillRect(0, 0, 256, 256);
+
+        if (mode === "fur") {
+            for (let i = 0; i < 3200; i++) {
+                const x = Math.random() * 256;
+                const y = Math.random() * 256;
+                const len = 4 + Math.random() * 7;
+                ctx.strokeStyle = Math.random() > 0.5 ? "rgba(255,255,255,0.09)" : "rgba(0,0,0,0.08)";
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(x, y);
+                ctx.lineTo(x + (Math.random() - 0.5) * 2.5, y + len);
+                ctx.stroke();
+            }
+        } else if (mode === "hoodie") {
+            // Subtle fleece knit + chest emblem
+            for (let y = 0; y < 256; y += 3) {
+                ctx.fillStyle = y % 6 === 0 ? "rgba(255,255,255,0.045)" : "rgba(0,0,0,0.05)";
+                ctx.fillRect(0, y, 256, 1.5);
+            }
+            for (let x = 0; x < 256; x += 4) {
+                ctx.fillStyle = "rgba(0,0,0,0.03)";
+                ctx.fillRect(x, 0, 1, 256);
+            }
+            // Stylish athletic stripe on chest
+            ctx.fillStyle = accentHex;
+            ctx.globalAlpha = 0.85;
+            ctx.fillRect(0, 112, 256, 10);
+            ctx.globalAlpha = 1;
+        } else if (mode === "denim") {
+            for (let i = 0; i < 2000; i++) {
+                const x = Math.random() * 256;
+                const y = Math.random() * 256;
+                ctx.fillStyle = Math.random() > 0.5 ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.08)";
+                ctx.fillRect(x, y, 3, 1);
+            }
+            // Diagonal twill lines
+            ctx.strokeStyle = "rgba(255,255,255,0.04)";
+            ctx.lineWidth = 1;
+            for (let i = -256; i < 512; i += 6) {
+                ctx.beginPath();
+                ctx.moveTo(i, 0);
+                ctx.lineTo(i + 256, 256);
+                ctx.stroke();
+            }
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+    }
+
+    function createStageFloorTexture() {
+        const c = document.createElement("canvas");
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#0e101c";
+        ctx.fillRect(0, 0, 512, 512);
+
+        // Subtle dance studio glossy tiles
+        ctx.strokeStyle = "rgba(255,255,255,0.08)";
+        ctx.lineWidth = 2;
+        const step = 64;
+        for (let i = 0; i <= 512; i += step) {
+            ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+        }
+        // Glowing intersections
+        ctx.fillStyle = "rgba(255,255,255,0.16)";
+        for (let x = 0; x <= 512; x += step) {
+            for (let y = 0; y <= 512; y += step) {
+                ctx.beginPath();
+                ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(4, 4);
+        return tex;
+    }
+
+    // Helper: r128-compatible Capsule mesh (Cylinder + 2 Sphere Caps)
+    function createSmoothLimb(radiusTop, radiusBottom, length, material, segments = 16) {
+        const group = new THREE.Group();
+        const cyl = new THREE.Mesh(
+            new THREE.CylinderGeometry(radiusTop, radiusBottom, length, segments),
+            material
+        );
+        cyl.position.y = -length / 2;
+        cyl.castShadow = true;
+        cyl.receiveShadow = true;
+        group.add(cyl);
+
+        const topCap = new THREE.Mesh(new THREE.SphereGeometry(radiusTop, segments, 12), material);
+        topCap.castShadow = true;
+        group.add(topCap);
+
+        const botCap = new THREE.Mesh(new THREE.SphereGeometry(radiusBottom, segments, 12), material);
+        botCap.position.y = -length;
+        botCap.castShadow = true;
+        group.add(botCap);
+
+        return group;
+    }
+
+    // ----------------------------------------------------------------------------
+    // 4. THREE.JS SCENE, STAGE, LIGHTS & SCENE-SPECIFIC 3D PROPS
+    // ----------------------------------------------------------------------------
+    let webglCanvas, renderer, scene, camera;
+    let keyLight, fillLight, rimLight, floorRingMesh, floorRingInner, stageBackdropMesh;
+    let scenePropsGroup = {};
+    let characterRoot = null;
+    let rig = null; // Articulated skeletal joints reference
+
+    function initThreeJS() {
+        // Offscreen 720x1280 WebGL canvas for crisp compositing & 9:16 recording
+        webglCanvas = document.createElement("canvas");
+        webglCanvas.width = CANVAS_W;
+        webglCanvas.height = CANVAS_H;
+
+        renderer = new THREE.WebGLRenderer({
+            canvas: webglCanvas,
+            antialias: true,
+            alpha: false,
+            preserveDrawingBuffer: true
+        });
+        renderer.setSize(CANVAS_W, CANVAS_H, false);
+        renderer.setPixelRatio(1);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.18;
+
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0f172a);
+        scene.fog = new THREE.FogExp2(0x0f172a, 0.055);
+
+        // Portrait 9:16 Camera (FOV tuned so full-body humanoid fits heroically)
+        camera = new THREE.PerspectiveCamera(39, CANVAS_W / CANVAS_H, 0.1, 60);
+        camera.position.set(0, 1.48, 5.4);
+        camera.lookAt(0, 1.15, 0);
+
+        // Studio Lighting Setup
+        const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x1e1b4b, 0.85);
+        scene.add(hemiLight);
+
+        keyLight = new THREE.DirectionalLight(0xffffff, 1.25);
+        keyLight.position.set(2.8, 5.5, 4.2);
+        keyLight.castShadow = true;
+        keyLight.shadow.mapSize.width = 1024;
+        keyLight.shadow.mapSize.height = 1024;
+        keyLight.shadow.camera.near = 1;
+        keyLight.shadow.camera.far = 16;
+        keyLight.shadow.camera.left = -3;
+        keyLight.shadow.camera.right = 3;
+        keyLight.shadow.camera.top = 4;
+        keyLight.shadow.camera.bottom = -2;
+        keyLight.shadow.bias = -0.001;
+        scene.add(keyLight);
+
+        fillLight = new THREE.PointLight(0x38bdf8, 1.3, 14);
+        fillLight.position.set(-3.2, 2.5, 2.5);
+        scene.add(fillLight);
+
+        rimLight = new THREE.PointLight(0xc084fc, 1.8, 14);
+        rimLight.position.set(0, 3.2, -3.0);
+        scene.add(rimLight);
+
+        buildStageEnvironment();
+        buildSceneSpecific3DProps();
+        loadCharacter(state.selectedCharacter);
+    }
+
+    function buildStageEnvironment() {
+        // Glossy Dance Floor
+        const floorGeo = new THREE.CircleGeometry(9, 64);
+        const floorMat = new THREE.MeshStandardMaterial({
+            map: createStageFloorTexture(),
+            roughness: 0.25,
+            metalness: 0.35
+        });
+        const floor = new THREE.Mesh(floorGeo, floorMat);
+        floor.rotation.x = -Math.PI / 2;
+        floor.receiveShadow = true;
+        scene.add(floor);
+
+        // Neon Glowing Stage Rings under character
+        floorRingMesh = new THREE.Mesh(
+            new THREE.RingGeometry(1.12, 1.24, 64),
+            new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+        );
+        floorRingMesh.rotation.x = -Math.PI / 2;
+        floorRingMesh.position.y = 0.006;
+        scene.add(floorRingMesh);
+
+        floorRingInner = new THREE.Mesh(
+            new THREE.RingGeometry(0.75, 0.80, 64),
+            new THREE.MeshBasicMaterial({ color: 0xc084fc, side: THREE.DoubleSide, transparent: true, opacity: 0.6 })
+        );
+        floorRingInner.rotation.x = -Math.PI / 2;
+        floorRingInner.position.y = 0.005;
+        scene.add(floorRingInner);
+
+        // Background Stage Light Pillars (8 vertical neon tubes)
+        const pillarGroup = new THREE.Group();
+        const pillarPositions = [-2.8, -1.9, -1.0, 1.0, 1.9, 2.8];
+        pillarPositions.forEach((px, idx) => {
+            const h = 4.6;
+            const tube = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.035, 0.035, h, 12),
+                new THREE.MeshBasicMaterial({
+                    color: idx % 2 === 0 ? 0x38bdf8 : 0xf472b6,
+                    transparent: true,
+                    opacity: 0.55
+                })
+            );
+            tube.position.set(px, h / 2, -3.2 - Math.abs(px) * 0.22);
+            tube.userData.isPillar = true;
+            tube.userData.idx = idx;
+            pillarGroup.add(tube);
+        });
+        scene.add(pillarGroup);
+        stageBackdropMesh = pillarGroup;
+    }
+
+    /**
+     * Build 3D floating environmental VFX props for each of the 5 scenes
+     */
+    function buildSceneSpecific3DProps() {
+        // --- SCENE 0 (1, 2, 3, 4): Floating Geometric Rhythm Cubes ---
+        const g0 = new THREE.Group();
+        for (let i = 0; i < 10; i++) {
+            const cube = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.14 + (i % 3) * 0.04),
+                new THREE.MeshStandardMaterial({
+                    color: i % 2 === 0 ? 0x38bdf8 : 0xc084fc,
+                    emissive: i % 2 === 0 ? 0x0ea5e9 : 0x9333ea,
+                    emissiveIntensity: 0.5,
+                    roughness: 0.2,
+                    metalness: 0.7
+                })
+            );
+            const angle = (i / 10) * Math.PI * 2;
+            cube.position.set(Math.cos(angle) * 1.9, 0.8 + (i % 4) * 0.65, Math.sin(angle) * 1.5 - 0.6);
+            cube.userData = { baseAngle: angle, baseY: cube.position.y, speed: 0.8 + (i % 3) * 0.3 };
+            g0.add(cube);
+        }
+        scene.add(g0);
+        scenePropsGroup[0] = g0;
+
+        // --- SCENE 1 (크림 치즈 허니): Floating Golden Honey Drops, Cream Swirls & Bagel/Toast ---
+        const g1 = new THREE.Group();
+        const honeyMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.35, roughness: 0.12, metalness: 0.1 });
+        const creamMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, emissive: 0xfef3c7, emissiveIntensity: 0.15, roughness: 0.35 });
+        const bagelMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.65 });
+
+        for (let i = 0; i < 12; i++) {
+            let item;
+            if (i % 3 === 0) {
+                // Honey Drop (teardrop = sphere + cone)
+                item = new THREE.Group();
+                const s = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 14), honeyMat);
+                const c = new THREE.Mesh(new THREE.ConeGeometry(0.105, 0.22, 14), honeyMat);
+                c.position.y = 0.12;
+                item.add(s, c);
+            } else if (i % 3 === 1) {
+                // Cream Cheese Bagel
+                item = new THREE.Group();
+                const torus = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.06, 12, 20), bagelMat);
+                const cream = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.042, 12, 20), creamMat);
+                cream.position.z = 0.035;
+                item.add(torus, cream);
+            } else {
+                // Soft Cream Swirl
+                item = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 14), creamMat);
+                item.scale.set(1.2, 0.75, 1.2);
+            }
+            const angle = (i / 12) * Math.PI * 2;
+            item.position.set(Math.cos(angle) * 1.85, 0.7 + (i % 4) * 0.6, Math.sin(angle) * 1.4 - 0.5);
+            item.userData = { baseAngle: angle, baseY: item.position.y, speed: 0.7 + (i % 3) * 0.25 };
+            g1.add(item);
+        }
+        g1.visible = false;
+        scene.add(g1);
+        scenePropsGroup[1] = g1;
+
+        // --- SCENE 2 (크리스 크로스): Bold X Neon Laser Beams ---
+        const g2 = new THREE.Group();
+        const beamMatPink = new THREE.MeshBasicMaterial({ color: 0xff2e93, transparent: true, opacity: 0.75 });
+        const beamMatCyan = new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.75 });
+
+        for (let i = 0; i < 6; i++) {
+            const xCross = new THREE.Group();
+            const b1 = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.2, 10), i % 2 === 0 ? beamMatPink : beamMatCyan);
+            b1.rotation.z = Math.PI / 4;
+            const b2 = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.2, 10), i % 2 === 0 ? beamMatCyan : beamMatPink);
+            b2.rotation.z = -Math.PI / 4;
+            xCross.add(b1, b2);
+
+            const side = i % 2 === 0 ? -1 : 1;
+            const layer = Math.floor(i / 2);
+            xCross.position.set(side * (1.2 + layer * 0.45), 1.0 + layer * 0.85, -1.8 - layer * 0.5);
+            xCross.scale.setScalar(0.55 + layer * 0.2);
+            xCross.userData = { idx: i, baseY: xCross.position.y };
+            g2.add(xCross);
+        }
+        g2.visible = false;
+        scene.add(g2);
+        scenePropsGroup[2] = g2;
+
+        // --- SCENE 3 (야채): Floating Stylized 3D Veggies (Carrots, Broccoli, Tomatoes) ---
+        const g3 = new THREE.Group();
+        const carrotMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.45 });
+        const leafMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.5 });
+        const brocMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.75 });
+        const stemMat = new THREE.MeshStandardMaterial({ color: 0x86efac, roughness: 0.6 });
+        const tomatoMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.2, metalness: 0.05 });
+
+        for (let i = 0; i < 12; i++) {
+            const veg = new THREE.Group();
+            if (i % 3 === 0) {
+                // Carrot
+                const body = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.34, 12), carrotMat);
+                body.rotation.x = Math.PI;
+                const leaf1 = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.14, 8), leafMat);
+                leaf1.position.set(0.02, 0.21, 0); leaf1.rotation.z = -0.3;
+                const leaf2 = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.14, 8), leafMat);
+                leaf2.position.set(-0.02, 0.21, 0); leaf2.rotation.z = 0.3;
+                veg.add(body, leaf1, leaf2);
+            } else if (i % 3 === 1) {
+                // Broccoli
+                const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.18, 10), stemMat);
+                const top1 = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 10), brocMat);
+                top1.position.set(0, 0.12, 0);
+                const top2 = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 10), brocMat);
+                top2.position.set(0.07, 0.09, 0.03);
+                const top3 = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 10), brocMat);
+                top3.position.set(-0.07, 0.09, -0.02);
+                veg.add(stem, top1, top2, top3);
+            } else {
+                // Fresh Tomato
+                const body = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 14), tomatoMat);
+                body.scale.set(1.08, 0.88, 1.08);
+                const cap = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.06, 5), leafMat);
+                cap.position.y = 0.11;
+                veg.add(body, cap);
+            }
+            const angle = (i / 12) * Math.PI * 2;
+            veg.position.set(Math.cos(angle) * 1.8, 0.65 + (i % 4) * 0.6, Math.sin(angle) * 1.35 - 0.45);
+            veg.userData = { baseAngle: angle, baseY: veg.position.y, speed: 0.9 + (i % 3) * 0.25 };
+            g3.add(veg);
+        }
+        g3.visible = false;
+        scene.add(g3);
+        scenePropsGroup[3] = g3;
+
+        // --- SCENE 4 (셀카): Glamorous Hearts, Sparkle Stars & Ring Light ---
+        const g4 = new THREE.Group();
+        const starMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.7, roughness: 0.2 });
+        const heartMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xec4899, emissiveIntensity: 0.55, roughness: 0.2 });
+
+        // Studio Ring Light Halo behind character
+        const halo = new THREE.Mesh(
+            new THREE.TorusGeometry(1.45, 0.038, 16, 48),
+            new THREE.MeshBasicMaterial({ color: 0xfbcfe8, transparent: true, opacity: 0.8 })
+        );
+        halo.position.set(0, 1.55, -1.6);
+        g4.add(halo);
+
+        for (let i = 0; i < 12; i++) {
+            let icon;
+            if (i % 2 === 0) {
+                icon = new THREE.Mesh(new THREE.OctahedronGeometry(0.11), starMat);
+                icon.scale.set(1, 1.4, 0.4);
+            } else {
+                // Stylized 3D Heart (2 spheres + cone)
+                icon = new THREE.Group();
+                const l = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 10), heartMat);
+                l.position.set(-0.055, 0.04, 0);
+                const r = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 10), heartMat);
+                r.position.set(0.055, 0.04, 0);
+                const b = new THREE.Mesh(new THREE.ConeGeometry(0.115, 0.16, 10), heartMat);
+                b.rotation.x = Math.PI;
+                b.position.set(0, -0.055, 0);
+                icon.add(l, r, b);
+            }
+            const angle = (i / 12) * Math.PI * 2;
+            icon.position.set(Math.cos(angle) * 1.75, 0.75 + (i % 4) * 0.6, Math.sin(angle) * 1.3 - 0.5);
+            icon.userData = { baseAngle: angle, baseY: icon.position.y, speed: 0.8 + (i % 3) * 0.3 };
+            g4.add(icon);
+        }
+        g4.visible = false;
+        scene.add(g4);
+        scenePropsGroup[4] = g4;
+    }
+
+    // ----------------------------------------------------------------------------
+    // 5. HUMANOID REALISTIC ANIMAL CHARACTER & CLOTHING RIG BUILDER
+    // ----------------------------------------------------------------------------
+    function loadCharacter(charId) {
+        if (characterRoot) {
+            scene.remove(characterRoot);
+        }
+        const cfg = CHARACTERS.find(c => c.id === charId) || CHARACTERS[0];
+
+        // Materials with procedural textures for realistic fur & streetwear fabric
+        const furMat = new THREE.MeshStandardMaterial({
+            map: createNoiseTexture(cfg.furMain, cfg.furLight, "fur"),
+            roughness: 0.78,
+            metalness: 0.02
+        });
+        const furLightMat = new THREE.MeshStandardMaterial({
+            map: createNoiseTexture(cfg.furLight, "#ffffff", "fur"),
+            roughness: 0.8,
+            metalness: 0.02
+        });
+        const furDarkMat = new THREE.MeshStandardMaterial({
+            map: createNoiseTexture(cfg.furDark, cfg.furMain, "fur"),
+            roughness: 0.75,
+            metalness: 0.03
+        });
+        const hoodieMat = new THREE.MeshStandardMaterial({
+            map: createNoiseTexture(cfg.hoodieColor, cfg.hoodieAccent, "hoodie"),
+            roughness: 0.72,
+            metalness: 0.05
+        });
+        const hoodieAccentMat = new THREE.MeshStandardMaterial({
+            color: cfg.hoodieAccent,
+            roughness: 0.65
+        });
+        const pantsMat = new THREE.MeshStandardMaterial({
+            map: createNoiseTexture(cfg.pantsColor, "#ffffff", "denim"),
+            roughness: 0.82,
+            metalness: 0.04
+        });
+        const shoeMat = new THREE.MeshStandardMaterial({ color: cfg.shoeColor, roughness: 0.38, metalness: 0.1 });
+        const shoeAccentMat = new THREE.MeshStandardMaterial({ color: cfg.shoeAccent, roughness: 0.35 });
+        const soleMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 });
+        const darkMat = new THREE.MeshStandardMaterial({ color: 0x111115, roughness: 0.25, metalness: 0.2 });
+
+        // Root & Skeleton Hierarchy
+        const root = new THREE.Group();
+        const hips = new THREE.Group();
+        hips.position.y = 0.96; // Realistic humanoid hip height
+        root.add(hips);
+
+        // --- PELVIS / WAIST (Streetwear Jeans Waistband) ---
+        const pelvisMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.185, 0.17, 18), pantsMat);
+        pelvisMesh.castShadow = true;
+        hips.add(pelvisMesh);
+
+        // Belt & Metallic Buckle
+        const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.184, 0.184, 0.045, 18), darkMat);
+        belt.position.y = 0.055;
+        hips.add(belt);
+        const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.052, 0.03), new THREE.MeshStandardMaterial({ color: 0xd4d4d8, metalness: 0.85, roughness: 0.2 }));
+        buckle.position.set(0, 0.055, 0.18);
+        hips.add(buckle);
+
+        // Tail attached to pelvis (species-specific!)
+        const tailGroup = new THREE.Group();
+        tailGroup.position.set(0, -0.02, -0.17);
+        if (charId === "dog") {
+            const t = createSmoothLimb(0.045, 0.028, 0.28, furMat);
+            t.rotation.x = 2.1;
+            tailGroup.add(t);
+        } else if (charId === "cat") {
+            const t1 = createSmoothLimb(0.032, 0.026, 0.26, furDarkMat);
+            t1.rotation.x = 2.2;
+            const t2 = createSmoothLimb(0.026, 0.022, 0.22, furLightMat);
+            t2.position.set(0, 0.14, -0.20);
+            t2.rotation.x = 2.7;
+            tailGroup.add(t1, t2);
+        } else if (charId === "rabbit") {
+            const puff = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 14), furLightMat);
+            puff.position.set(0, 0.02, -0.04);
+            tailGroup.add(puff);
+        } else if (charId === "panda") {
+            const puff = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 12), furDarkMat);
+            puff.position.set(0, 0.02, -0.03);
+            tailGroup.add(puff);
+        } else if (charId === "penguin") {
+            const pt = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 10), furMat);
+            pt.rotation.x = -2.2;
+            pt.position.set(0, -0.03, -0.05);
+            tailGroup.add(pt);
+        }
+        hips.add(tailGroup);
+
+        // --- SPINE & TORSO (Stylish Layered Streetwear Hoodie) ---
+        const spine = new THREE.Group();
+        spine.position.y = 0.08;
+        hips.add(spine);
+
+        // Main Hoodie Torso (tapered athletic silhouette)
+        const torsoMain = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.185, 0.48, 20), hoodieMat);
+        torsoMain.position.y = 0.24;
+        torsoMain.scale.set(1.06, 1, 0.78);
+        torsoMain.castShadow = true;
+        torsoMain.receiveShadow = true;
+        spine.add(torsoMain);
+
+        // Hoodie Ribbed Bottom Hem
+        const hoodieHem = new THREE.Mesh(new THREE.CylinderGeometry(0.192, 0.188, 0.065, 20), hoodieAccentMat);
+        hoodieHem.position.y = 0.02;
+        hoodieHem.scale.set(1.06, 1, 0.8);
+        spine.add(hoodieHem);
+
+        // Front Kangaroo Pocket
+        const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.13, 0.05), hoodieMat);
+        pocket.position.set(0, 0.13, 0.145);
+        spine.add(pocket);
+
+        // Folded Hood Collar around Neck & Back
+        const hoodCollar = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.055, 12, 22), hoodieMat);
+        hoodCollar.rotation.x = Math.PI / 2 + 0.18;
+        hoodCollar.position.set(0, 0.47, -0.02);
+        spine.add(hoodCollar);
+
+        // White Hoodie Drawstrings with Metallic Aglets
+        [-0.055, 0.055].forEach(dx => {
+            const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.16, 8), hoodieAccentMat);
+            cord.position.set(dx, 0.37, 0.168);
+            spine.add(cord);
+            const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.025, 8), darkMat);
+            tip.position.set(dx, 0.285, 0.168);
+            spine.add(tip);
+        });
+
+        // Chest Streetwear "L" Graphic Badge
+        const badgePlate = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.015), darkMat);
+        badgePlate.position.set(0.085, 0.34, 0.165);
+        const lVert = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.058, 0.02), hoodieAccentMat);
+        lVert.position.set(0.072, 0.342, 0.168);
+        const lHoriz = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.018, 0.02), hoodieAccentMat);
+        lHoriz.position.set(0.085, 0.322, 0.168);
+        spine.add(badgePlate, lVert, lHoriz);
+
+        // Neck
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.12, 16), charId === "penguin" ? furLightMat : furMat);
+        neck.position.y = 0.51;
+        spine.add(neck);
+
+        // --- HEAD & SCULPTED REALISTIC ANIMAL FACE ---
+        const head = new THREE.Group();
+        head.position.y = 0.57;
+        spine.add(head);
+
+        const earRefs = [];
+        buildAnimalHead(head, charId, cfg, furMat, furLightMat, furDarkMat, darkMat, earRefs);
+
+        // --- ACCESSORIES (Attached to Head!) ---
+        const propMeshes = buildHeadAccessories(head, charId);
+
+        // --- ARMS & ARTICULATED HANDS (For "L" sign, Peace Sign & Smartphone!) ---
+        function buildArm(isRight) {
+            const side = isRight ? 1 : -1;
+            const shoulder = new THREE.Group();
+            shoulder.position.set(side * 0.255, 0.44, 0);
+            spine.add(shoulder);
+
+            // Hoodie Shoulder Puff + Upper Sleeve
+            const shoulderCap = new THREE.Mesh(new THREE.SphereGeometry(0.082, 14, 14), hoodieMat);
+            shoulderCap.castShadow = true;
+            shoulder.add(shoulderCap);
+            const upperArm = createSmoothLimb(0.072, 0.062, 0.27, hoodieMat);
+            shoulder.add(upperArm);
+
+            // Elbow & Forearm Sleeve
+            const elbow = new THREE.Group();
+            elbow.position.y = -0.27;
+            shoulder.add(elbow);
+
+            const forearm = createSmoothLimb(0.062, 0.050, 0.25, hoodieMat);
+            elbow.add(forearm);
+
+            // Wrist Cuff
+            const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.053, 0.048, 0.045, 14), hoodieAccentMat);
+            cuff.position.y = -0.24;
+            elbow.add(cuff);
+
+            // Articulated Hand (Palm + Thumb + Index + Middle + Curled Ring/Pinky)
+            const hand = new THREE.Group();
+            hand.position.y = -0.27;
+            elbow.add(hand);
+
+            const handFurMat = charId === "panda" ? furDarkMat : (charId === "penguin" ? furMat : furLightMat);
+            const palm = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.085, 0.036), handFurMat);
+            palm.position.y = -0.04;
+            palm.castShadow = true;
+            hand.add(palm);
+
+            // Thumb (articulated for L-sign!)
+            const thumb = new THREE.Group();
+            thumb.position.set(-side * 0.042, -0.03, 0.01);
+            const thumbMesh = createSmoothLimb(0.014, 0.012, 0.065, handFurMat, 10);
+            thumb.add(thumbMesh);
+            hand.add(thumb);
+
+            // Index Finger (articulated for L-sign & V-sign!)
+            const indexFinger = new THREE.Group();
+            indexFinger.position.set(-side * 0.025, -0.08, 0);
+            const indexMesh = createSmoothLimb(0.013, 0.011, 0.085, handFurMat, 10);
+            indexFinger.add(indexMesh);
+            hand.add(indexFinger);
+
+            // Middle Finger (articulated for V-sign!)
+            const middleFinger = new THREE.Group();
+            middleFinger.position.set(0, -0.082, 0);
+            const middleMesh = createSmoothLimb(0.013, 0.011, 0.088, handFurMat, 10);
+            middleFinger.add(middleMesh);
+            hand.add(middleFinger);
+
+            // Other Fingers (Ring + Pinky group)
+            const otherFingers = new THREE.Group();
+            otherFingers.position.set(side * 0.024, -0.08, 0);
+            const ringMesh = createSmoothLimb(0.012, 0.010, 0.075, handFurMat, 10);
+            const pinkyMesh = createSmoothLimb(0.010, 0.009, 0.062, handFurMat, 10);
+            pinkyMesh.position.x = side * 0.016;
+            otherFingers.add(ringMesh, pinkyMesh);
+            hand.add(otherFingers);
+
+            // 3D Smartphone Prop inside Right Hand (visible during Scene 5 Selfie!)
+            let phoneProp = null;
+            if (isRight) {
+                phoneProp = new THREE.Group();
+                const phoneBody = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.11, 0.21, 0.016),
+                    new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.75, roughness: 0.2 })
+                );
+                const phoneScreen = new THREE.Mesh(
+                    new THREE.PlaneGeometry(0.098, 0.192),
+                    new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+                );
+                phoneScreen.position.z = 0.009;
+                const camBump = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.042, 0.042, 0.008),
+                    new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2, metalness: 0.8 })
+                );
+                camBump.position.set(0.024, 0.068, -0.009);
+                const lens1 = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.005, 10), new THREE.MeshBasicMaterial({ color: 0x94a3b8 }));
+                lens1.rotation.x = Math.PI / 2;
+                lens1.position.set(0.016, 0.076, -0.014);
+                const lens2 = lens1.clone();
+                lens2.position.set(0.032, 0.060, -0.014);
+                phoneProp.add(phoneBody, phoneScreen, camBump, lens1, lens2);
+                phoneProp.position.set(0, -0.07, 0.055);
+                phoneProp.rotation.x = -0.3;
+                phoneProp.visible = false;
+                hand.add(phoneProp);
+            }
+
+            return { shoulder, elbow, hand, thumb, indexFinger, middleFinger, otherFingers, phoneProp };
+        }
+
+        const rightArm = buildArm(true);
+        const leftArm = buildArm(false);
+
+        // --- LEGS & DETAILED STREETWEAR SNEAKERS ---
+        function buildLeg(isRight) {
+            const side = isRight ? 1 : -1;
+            const hip = new THREE.Group();
+            hip.position.set(side * 0.11, -0.06, 0);
+            hips.add(hip);
+
+            // Thigh (Denim/Jogger pants)
+            const thigh = createSmoothLimb(0.092, 0.074, 0.40, pantsMat);
+            hip.add(thigh);
+
+            // Knee & Shin
+            const knee = new THREE.Group();
+            knee.position.y = -0.40;
+            hip.add(knee);
+
+            const shin = createSmoothLimb(0.073, 0.058, 0.39, pantsMat);
+            knee.add(shin);
+
+            // Jogger Ankle Cuff
+            const ankleCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.060, 0.056, 0.045, 14), darkMat);
+            ankleCuff.position.y = -0.37;
+            knee.add(ankleCuff);
+
+            // Foot / Stylish High-Top Sneaker
+            const ankle = new THREE.Group();
+            ankle.position.y = -0.40;
+            knee.add(ankle);
+
+            // Sneaker Upper
+            const shoeUpper = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.088, 0.23), shoeMat);
+            shoeUpper.position.set(0, -0.035, 0.045);
+            shoeUpper.castShadow = true;
+            ankle.add(shoeUpper);
+
+            // Rounded Toe Cap
+            const toeCap = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 12), shoeMat);
+            toeCap.scale.set(1, 0.72, 1.1);
+            toeCap.position.set(0, -0.044, 0.148);
+            ankle.add(toeCap);
+
+            // Sneaker Accent Side Stripe
+            const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.122, 0.025, 0.11), shoeAccentMat);
+            stripe.position.set(0, -0.032, 0.035);
+            ankle.add(stripe);
+
+            // Thick Chunky White Sole
+            const sole = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.032, 0.255), soleMat);
+            sole.position.set(0, -0.084, 0.052);
+            sole.castShadow = true;
+            ankle.add(sole);
+
+            return { hip, knee, ankle };
+        }
+
+        const rightLeg = buildLeg(true);
+        const leftLeg = buildLeg(false);
+
+        characterRoot = root;
+        scene.add(characterRoot);
+
+        rig = {
+            root, hips, spine, head, tailGroup, earRefs,
+            rightArm, leftArm, rightLeg, leftLeg,
+            propMeshes
+        };
+
+        syncVisibleProps();
+    }
+
+    /**
+     * Build Detailed, Realistic & Expressive Animal Head per Species
+     */
+    function buildAnimalHead(head, charId, cfg, furMat, furLightMat, furDarkMat, darkMat, earRefs) {
+        // Cranium (sculpted oval)
+        const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.215, 24, 24), furMat);
+        cranium.position.y = 0.17;
+        cranium.scale.set(1.03, 0.98, 1.02);
+        cranium.castShadow = true;
+        head.add(cranium);
+
+        // Fluffy Cheeks
+        [-1, 1].forEach(side => {
+            const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 14), charId === "dog" || charId === "cat" || charId === "penguin" ? furLightMat : furMat);
+            cheek.position.set(side * 0.135, 0.115, 0.115);
+            cheek.scale.set(1.0, 0.82, 0.85);
+            head.add(cheek);
+        });
+
+        // Expressive Realistic Eyes (Sclera + Colored Iris + Dark Pupil + White Catchlight)
+        const eyeOffsetX = charId === "penguin" ? 0.082 : 0.086;
+        const eyeY = 0.195;
+        const eyeZ = 0.185;
+
+        const scleraMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.1, metalness: 0.05 });
+        const irisMat = new THREE.MeshStandardMaterial({ color: cfg.eyeColor, roughness: 0.15 });
+        const pupilMat = new THREE.MeshBasicMaterial({ color: 0x050508 });
+        const catchMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+        [-1, 1].forEach(side => {
+            // Panda iconic black eye patches!
+            if (charId === "panda") {
+                const patch = new THREE.Mesh(new THREE.SphereGeometry(0.068, 14, 14), furDarkMat);
+                patch.scale.set(1.15, 0.92, 0.45);
+                patch.position.set(side * 0.088, eyeY - 0.005, eyeZ - 0.012);
+                patch.rotation.z = side * -0.28;
+                head.add(patch);
+            }
+
+            const eyeGroup = new THREE.Group();
+            eyeGroup.position.set(side * eyeOffsetX, eyeY, eyeZ);
+
+            const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.040, 16, 16), scleraMat);
+            sclera.scale.set(1, 1.08, 0.72);
+            const iris = new THREE.Mesh(new THREE.SphereGeometry(0.028, 14, 14), irisMat);
+            iris.position.z = 0.017;
+            iris.scale.set(1, 1.05, 0.55);
+            const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.016, 12, 12), pupilMat);
+            pupil.position.z = 0.026;
+            const catchlight = new THREE.Mesh(new THREE.SphereGeometry(0.007, 8, 8), catchMat);
+            catchlight.position.set(0.010, 0.012, 0.032);
+
+            eyeGroup.add(sclera, iris, pupil, catchlight);
+            head.add(eyeGroup);
+
+            // Expressive Eyebrows
+            const browMat = charId === "dog" ? furLightMat : furDarkMat;
+            const brow = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.016, 0.018), browMat);
+            brow.position.set(side * eyeOffsetX, eyeY + 0.055, eyeZ + 0.012);
+            brow.rotation.z = side * -0.14;
+            head.add(brow);
+        });
+
+        // Species-Specific Snout / Beak / Ears / Details
+        const pinkMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.45 });
+        const glossyNoseMat = new THREE.MeshStandardMaterial({ color: 0x111115, roughness: 0.12, metalness: 0.25 });
+
+        if (charId === "dog") {
+            // Dog Muzzle + Glossy Nose + Happy Smile
+            const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.095, 16, 16), furLightMat);
+            muzzle.scale.set(1.05, 0.78, 1.25);
+            muzzle.position.set(0, 0.115, 0.215);
+            head.add(muzzle);
+
+            const nose = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 12), glossyNoseMat);
+            nose.scale.set(1.25, 0.85, 0.9);
+            nose.position.set(0, 0.145, 0.325);
+            head.add(nose);
+
+            const tongue = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 10), pinkMat);
+            tongue.scale.set(0.9, 1.15, 0.45);
+            tongue.position.set(0, 0.068, 0.28);
+            head.add(tongue);
+
+            // Expressive Dog Ears (slightly pointed floppy-tip)
+            [-1, 1].forEach(side => {
+                const earPivot = new THREE.Group();
+                earPivot.position.set(side * 0.16, 0.33, 0.01);
+                const earMesh = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.18, 12), furDarkMat);
+                earMesh.position.set(side * 0.02, 0.06, 0);
+                earMesh.rotation.z = side * -0.45;
+                earMesh.rotation.x = 0.22;
+                const innerEar = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.12, 10), furLightMat);
+                innerEar.position.set(side * 0.02, 0.055, 0.022);
+                innerEar.rotation.z = side * -0.45;
+                innerEar.rotation.x = 0.22;
+                earPivot.add(earMesh, innerEar);
+                head.add(earPivot);
+                earRefs.push({ pivot: earPivot, side, baseRotZ: 0 });
+            });
+        } else if (charId === "cat") {
+            // Petite Cat Muzzle + Pink Nose + Whiskers
+            const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.072, 14, 14), furLightMat);
+            muzzle.scale.set(1.25, 0.72, 0.95);
+            muzzle.position.set(0, 0.12, 0.205);
+            head.add(muzzle);
+
+            const nose = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.024, 3), pinkMat);
+            nose.rotation.x = Math.PI / 2;
+            nose.rotation.z = Math.PI;
+            nose.position.set(0, 0.145, 0.27);
+            head.add(nose);
+
+            // Cat Whiskers
+            const whiskerMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+            [-1, 1].forEach(side => {
+                for (let w = -1; w <= 1; w++) {
+                    const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.0025, 0.14, 6), whiskerMat);
+                    wh.rotation.z = Math.PI / 2 + side * w * 0.16;
+                    wh.position.set(side * 0.13, 0.125 + w * 0.018, 0.22);
+                    head.add(wh);
+                }
+            });
+
+            // Pointed Sleek Cat Ears
+            [-1, 1].forEach(side => {
+                const earPivot = new THREE.Group();
+                earPivot.position.set(side * 0.135, 0.34, 0.02);
+                const outer = new THREE.Mesh(new THREE.ConeGeometry(0.072, 0.175, 4), furDarkMat);
+                outer.position.y = 0.06;
+                outer.rotation.y = Math.PI / 4;
+                outer.rotation.z = side * -0.25;
+                const inner = new THREE.Mesh(new THREE.ConeGeometry(0.044, 0.115, 4), pinkMat);
+                inner.position.set(0, 0.055, 0.022);
+                inner.rotation.y = Math.PI / 4;
+                inner.rotation.z = side * -0.25;
+                earPivot.add(outer, inner);
+                head.add(earPivot);
+                earRefs.push({ pivot: earPivot, side, baseRotZ: 0 });
+            });
+        } else if (charId === "rabbit") {
+            // Fluffy Rabbit Muzzle + Pink Nose
+            const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 14), furLightMat);
+            muzzle.scale.set(1.2, 0.8, 0.9);
+            muzzle.position.set(0, 0.115, 0.205);
+            head.add(muzzle);
+
+            const nose = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 10), pinkMat);
+            nose.scale.set(1.2, 0.85, 0.8);
+            nose.position.set(0, 0.145, 0.268);
+            head.add(nose);
+
+            // Tall Expressive Dual-Jointed Rabbit Ears!
+            [-1, 1].forEach(side => {
+                const earPivot = new THREE.Group();
+                earPivot.position.set(side * 0.085, 0.36, -0.01);
+                const earOuter = createSmoothLimb(0.048, 0.036, 0.30, furMat, 14);
+                earOuter.rotation.x = Math.PI;
+                earOuter.scale.set(1, 1, 0.52);
+                const earInner = createSmoothLimb(0.028, 0.020, 0.22, pinkMat, 10);
+                earInner.rotation.x = Math.PI;
+                earInner.position.set(0, 0.03, 0.018);
+                earInner.scale.set(1, 1, 0.45);
+                earPivot.rotation.z = side * -0.18;
+                earPivot.add(earOuter, earInner);
+                head.add(earPivot);
+                earRefs.push({ pivot: earPivot, side, baseRotZ: side * -0.18 });
+            });
+        } else if (charId === "panda") {
+            // Panda Muzzle + Round Black Ears
+            const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.088, 16, 16), furLightMat);
+            muzzle.scale.set(1.15, 0.82, 1.0);
+            muzzle.position.set(0, 0.115, 0.205);
+            head.add(muzzle);
+
+            const nose = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 12), glossyNoseMat);
+            nose.scale.set(1.3, 0.85, 0.85);
+            nose.position.set(0, 0.145, 0.292);
+            head.add(nose);
+
+            [-1, 1].forEach(side => {
+                const earPivot = new THREE.Group();
+                earPivot.position.set(side * 0.165, 0.34, 0.0);
+                const ear = new THREE.Mesh(new THREE.SphereGeometry(0.068, 14, 14), furDarkMat);
+                ear.scale.set(1, 1, 0.55);
+                earPivot.add(ear);
+                head.add(earPivot);
+                earRefs.push({ pivot: earPivot, side, baseRotZ: 0 });
+            });
+        } else if (charId === "penguin") {
+            // Emperor Penguin White Face Mask + Golden Cheek Gradient + Sculpted Orange Beak
+            const faceMask = new THREE.Mesh(new THREE.SphereGeometry(0.185, 20, 20), furLightMat);
+            faceMask.position.set(0, 0.145, 0.065);
+            faceMask.scale.set(0.94, 0.92, 0.92);
+            head.add(faceMask);
+
+            // Golden Emperor Penguin Ear Patches
+            const goldPatchMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.5 });
+            [-1, 1].forEach(side => {
+                const patch = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 12), goldPatchMat);
+                patch.scale.set(0.5, 1.15, 0.85);
+                patch.position.set(side * 0.19, 0.14, 0.04);
+                head.add(patch);
+            });
+
+            // Sculpted Glossy Beak
+            const beakMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.25, metalness: 0.08 });
+            const upperBeak = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.15, 14), beakMat);
+            upperBeak.rotation.x = Math.PI / 2 + 0.1;
+            upperBeak.scale.set(1.1, 1, 0.65);
+            upperBeak.position.set(0, 0.135, 0.265);
+            const lowerBeak = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.11, 12), new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.3 }));
+            lowerBeak.rotation.x = Math.PI / 2 - 0.18;
+            lowerBeak.scale.set(1.0, 1, 0.55);
+            lowerBeak.position.set(0, 0.105, 0.245);
+            head.add(upperBeak, lowerBeak);
+
+            // Cute Head Tuft Feather
+            const tuft = new THREE.Group();
+            tuft.position.set(0, 0.375, 0.02);
+            const f1 = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.08, 8), furMat);
+            f1.rotation.z = 0.25;
+            const f2 = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.07, 8), furMat);
+            f2.position.x = 0.025; f2.rotation.z = -0.35;
+            tuft.add(f1, f2);
+            head.add(tuft);
+            earRefs.push({ pivot: tuft, side: 1, baseRotZ: 0 });
+        }
+    }
+
+    /**
+     * Build 4 Detailed 3D Props attached to the Character's Head
+     * (Headphones, Sunglasses, Baseball Cap, Satin Ribbon)
+     */
+    function buildHeadAccessories(head, charId) {
+        const meshes = {};
+
+        // 1. HEADPHONES (Sleek Over-Ear DJ Headphones with Neon LED Ring)
+        const hp = new THREE.Group();
+        const bandMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.3, metalness: 0.65 });
+        const cushionMat = new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.85 });
+        const neonRingMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
+
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(0.245, 0.022, 12, 32, Math.PI), bandMat);
+        arch.position.set(0, 0.19, 0.0);
+        hp.add(arch);
+
+        [-1, 1].forEach(side => {
+            const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.055, 20), bandMat);
+            cup.rotation.z = Math.PI / 2;
+            cup.position.set(side * 0.245, 0.175, 0.0);
+            const pad = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.022, 10, 20), cushionMat);
+            pad.rotation.y = Math.PI / 2;
+            pad.position.set(side * 0.215, 0.175, 0.0);
+            const led = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.008, 8, 20), neonRingMat);
+            led.rotation.y = Math.PI / 2;
+            led.position.set(side * 0.275, 0.175, 0.0);
+            hp.add(cup, pad, led);
+        });
+        head.add(hp);
+        meshes.headphones = hp;
+
+        // 2. SUNGLASSES (Glossy Reflective Streetwear Shades)
+        const sg = new THREE.Group();
+        const frameMat = new THREE.MeshStandardMaterial({ color: 0x09090b, roughness: 0.2, metalness: 0.5 });
+        const lensMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x3b82f6, emissiveIntensity: 0.28, roughness: 0.05, metalness: 0.92 });
+        const sgZ = 0.225;
+        const sgY = 0.195;
+
+        [-1, 1].forEach(side => {
+            const frame = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.068, 0.016), frameMat);
+            frame.position.set(side * 0.078, sgY, sgZ);
+            const lens = new THREE.Mesh(new THREE.BoxGeometry(0.090, 0.054, 0.020), lensMat);
+            lens.position.set(side * 0.078, sgY, sgZ + 0.002);
+            // Temple arm going back
+            const arm = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.016, 0.23), frameMat);
+            arm.position.set(side * 0.132, sgY + 0.01, sgZ - 0.115);
+            sg.add(frame, lens, arm);
+        });
+        const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.016, 0.016), frameMat);
+        bridge.position.set(0, sgY + 0.012, sgZ);
+        sg.add(bridge);
+        head.add(sg);
+        meshes.sunglasses = sg;
+
+        // 3. BASEBALL CAP / SNAPBACK (Streetwear Hat)
+        const hat = new THREE.Group();
+        const capMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.65 });
+        const capBrimMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.55 });
+        const crown = new THREE.Mesh(new THREE.SphereGeometry(0.222, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.54), capMat);
+        crown.position.set(0, 0.20, 0);
+        crown.rotation.x = -0.14;
+        const topBtn = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 10), capBrimMat);
+        topBtn.position.set(0, 0.415, -0.03);
+        // Curved Front Visor Brim
+        const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.016, 22, 1, false, -Math.PI * 0.42, Math.PI * 0.84), capBrimMat);
+        brim.position.set(0, 0.245, 0.125);
+        brim.rotation.x = 0.05;
+        // Front White Logo Patch
+        const patch = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.05, 0.015), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }));
+        patch.position.set(0, 0.31, 0.195);
+        patch.rotation.x = -0.35;
+        hat.add(crown, topBtn, brim, patch);
+        // Slight offset if rabbit so ears poke out nicely
+        if (charId === "rabbit") {
+            hat.position.set(0, 0.015, 0.015);
+        }
+        head.add(hat);
+        meshes.hat = hat;
+
+        // 4. SATIN RIBBON BOW (Vibrant Cute 3D Double-Loop Bow)
+        const rib = new THREE.Group();
+        const ribMat = new THREE.MeshStandardMaterial({ color: 0xec4899, emissive: 0xbe185d, emissiveIntensity: 0.15, roughness: 0.28, metalness: 0.15 });
+        const knot = new THREE.Mesh(new THREE.SphereGeometry(0.036, 12, 12), ribMat);
+        knot.scale.set(1, 0.9, 0.8);
+        rib.add(knot);
+
+        [-1, 1].forEach(side => {
+            const loop = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.125, 14), ribMat);
+            loop.rotation.z = side * (Math.PI / 2);
+            loop.scale.set(1.0, 1.0, 0.45);
+            loop.position.set(side * 0.068, 0.012, 0);
+            const tail = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.11, 0.012), ribMat);
+            tail.position.set(side * 0.042, -0.065, -0.005);
+            tail.rotation.z = side * 0.35;
+            rib.add(loop, tail);
+        });
+        // Position nicely on top-left of head (classic stylish bow placement)
+        rib.position.set(0.11, 0.365, 0.11);
+        rib.rotation.set(0.22, 0.35, -0.38);
+        head.add(rib);
+        meshes.ribbon = rib;
+
+        return meshes;
+    }
+
+    function syncVisibleProps() {
+        if (!rig || !rig.propMeshes) return;
+        Object.keys(state.activeProps).forEach(k => {
+            if (rig.propMeshes[k]) {
+                rig.propMeshes[k].visible = !!state.activeProps[k];
+            }
+        });
+    }
+
+    // ----------------------------------------------------------------------------
+    // 6. 5-SCENE CHOREOGRAPHY & SKELETAL ANIMATION ENGINE
+    // ----------------------------------------------------------------------------
+    // Pose helper: sets hand finger shape ("neutral", "L", "peace", "open", "fist", "phone")
+    function setHandPose(arm, isRight, poseName) {
+        const side = isRight ? 1 : -1;
+        if (arm.phoneProp) arm.phoneProp.visible = (poseName === "phone");
+
+        if (poseName === "L") {
+            // Iconic "L" Sign! Thumb sticks out 90 deg, Index straight up, others curled!
+            arm.thumb.rotation.set(0, 0, side * 1.15);
+            arm.indexFinger.rotation.set(0, 0, 0);
+            arm.middleFinger.rotation.set(1.65, 0, 0);
+            arm.otherFingers.rotation.set(1.7, 0, 0);
+        } else if (poseName === "peace") {
+            // Cute V-Sign! Index & Middle spread into V, others curled!
+            arm.thumb.rotation.set(0.9, 0, -side * 0.4);
+            arm.indexFinger.rotation.set(0, 0, -side * 0.25);
+            arm.middleFinger.rotation.set(0, 0, side * 0.22);
+            arm.otherFingers.rotation.set(1.75, 0, 0);
+        } else if (poseName === "fist") {
+            arm.thumb.rotation.set(0.9, 0, -side * 0.5);
+            arm.indexFinger.rotation.set(1.7, 0, 0);
+            arm.middleFinger.rotation.set(1.7, 0, 0);
+            arm.otherFingers.rotation.set(1.75, 0, 0);
+        } else if (poseName === "phone") {
+            arm.thumb.rotation.set(0.5, 0, side * 0.2);
+            arm.indexFinger.rotation.set(0.7, 0, 0);
+            arm.middleFinger.rotation.set(0.8, 0, 0);
+            arm.otherFingers.rotation.set(0.9, 0, 0);
+        } else {
+            // Open / relaxed dance hand
+            arm.thumb.rotation.set(0.15, 0, side * 0.35);
+            arm.indexFinger.rotation.set(0.2, 0, 0);
+            arm.middleFinger.rotation.set(0.25, 0, 0);
+            arm.otherFingers.rotation.set(0.32, 0, 0);
+        }
+    }
+
+    // Smoothly interpolate a joint's rotation
+    function lerpRot(obj, rx, ry, rz, alpha = 0.22) {
+        obj.rotation.x += (rx - obj.rotation.x) * alpha;
+        obj.rotation.y += (ry - obj.rotation.y) * alpha;
+        obj.rotation.z += (rz - obj.rotation.z) * alpha;
+    }
+
+    function lerpPos(obj, px, py, pz, alpha = 0.22) {
+        obj.position.x += (px - obj.position.x) * alpha;
+        obj.position.y += (py - obj.position.y) * alpha;
+        obj.position.z += (pz - obj.position.z) * alpha;
+    }
+
+    /**
+     * Core Take-the-L Dance Helper (Classic hop-kick + L hand on forehead)
+     */
+    function computeTakeTheLPose(beatPhase) {
+        // beatPhase increments ~2.15 beats per second (129 BPM feel)
+        const stepWave = Math.sin(beatPhase * Math.PI);
+        const hop = Math.abs(Math.sin(beatPhase * Math.PI * 2));
+        const kickRight = stepWave > 0;
+        const kickAmt = Math.abs(stepWave);
+
+        return {
+            hipX: stepWave * 0.12,
+            hipY: 0.94 + hop * 0.13,
+            hipZ: 0,
+            hipRotY: stepWave * 0.18,
+            hipRotZ: -stepWave * 0.08,
+            spineX: 0.08,
+            spineY: -stepWave * 0.15,
+            spineZ: stepWave * 0.14,
+            headX: -0.05 + hop * 0.08,
+            headY: -stepWave * 0.1,
+            headZ: -stepWave * 0.14,
+            // Right arm raised to forehead making the iconic "L" sign!
+            rShX: -2.45, rShY: 0.15, rShZ: -0.45,
+            rElX: -1.45, rElY: 0.35, rElZ: 0.4,
+            rHandPose: "L",
+            // Left arm pumping rhythmically on hip / swinging
+            lShX: 0.25 + stepWave * 0.45, lShY: 0, lShZ: 0.55 + hop * 0.15,
+            lElX: -1.05, lElY: 0, lElZ: -0.2,
+            lHandPose: "open",
+            // Alternating high kick-hop legs!
+            rHipX: kickRight ? -0.85 * kickAmt : 0.22 * kickAmt,
+            rHipZ: kickRight ? 0.35 * kickAmt : 0.05,
+            rKneeX: kickRight ? 0.25 * kickAmt : 0.75 * hop,
+            lHipX: !kickRight ? -0.85 * kickAmt : 0.22 * kickAmt,
+            lHipZ: !kickRight ? -0.35 * kickAmt : -0.05,
+            lKneeX: !kickRight ? 0.25 * kickAmt : 0.75 * hop
+        };
+    }
+
+    /**
+     * Master Animation Updater — Runs every frame
+     */
+    function updateChoreography(dt) {
+        if (!rig) return;
+
+        // Calculate timing inside current scene (0.0 -> 1.0)
+        const sIdx = state.currentSceneIndex;
+        const sStart = state.sceneStarts[sIdx];
+        const sEnd = sIdx < SCENES.length - 1 ? state.sceneStarts[sIdx + 1] : state.songDuration;
+        const sceneLen = Math.max(0.5, sEnd - sStart);
+        const localT = Math.max(0, state.currentTime - sStart);
+        const progress = Math.min(1, localT / sceneLen);
+
+        // Beat tempo synced to ~128 BPM (2.133 beats/sec)
+        const clock = state.isPlaying ? state.currentTime : state.idleClock;
+        const beat = clock * 2.18;
+
+        // Target pose object (defaults to cool idle groove)
+        let p = {
+            hipX: 0, hipY: 0.96, hipZ: 0,
+            hipRotY: 0, hipRotZ: 0,
+            spineX: 0, spineY: 0, spineZ: 0,
+            headX: 0, headY: 0, headZ: 0,
+            rShX: 0.1, rShY: 0, rShZ: -0.18,
+            rElX: -0.35, rElY: 0, rElZ: 0,
+            rHandPose: "open",
+            lShX: 0.1, lShY: 0, lShZ: 0.18,
+            lElX: -0.35, lElY: 0, lElZ: 0,
+            lHandPose: "open",
+            rHipX: 0, rHipZ: 0.06, rKneeX: 0.08,
+            lHipX: 0, lHipZ: -0.06, lKneeX: 0.08
+        };
+
+        if (!state.isPlaying) {
+            // Subtle Alive Breathing & Streetwear Idle Bounce when paused
+            const b = Math.sin(clock * 2.4);
+            p.hipY = 0.95 + b * 0.025;
+            p.spineX = 0.03 + b * 0.02;
+            p.headY = Math.sin(clock * 1.1) * 0.14;
+            p.headZ = Math.sin(clock * 1.2) * 0.06;
+            p.rShZ = -0.22 - b * 0.05;
+            p.lShZ = 0.22 + b * 0.05;
+            p.rElX = -0.45;
+            p.lElX = -0.45;
+            p.rKneeX = 0.12 - b * 0.06;
+            p.lKneeX = 0.12 - b * 0.06;
+        } else {
+            // =================================================================
+            // SCENE 1: "1, 2, 3, 4" — Hype Countdown Step & Arm Pumps!
+            // =================================================================
+            if (sIdx === 0) {
+                const countStep = Math.floor(progress * 4); // 0, 1, 2, 3
+                const sub = (progress * 4) % 1;
+                const bounce = Math.abs(Math.sin(sub * Math.PI));
+
+                p.hipY = 0.90 + bounce * 0.11;
+                p.headX = -0.08 + bounce * 0.16;
+
+                if (countStep === 0) {
+                    // "1" — Step right, pump right hand high!
+                    p.hipX = 0.16; p.hipRotY = -0.2;
+                    p.spineZ = 0.12;
+                    p.rShX = -2.5; rShZ = -0.25; p.rShZ = -0.25; p.rElX = -0.2;
+                    p.lShX = 0.2; p.lShZ = 0.45; p.lElX = -1.2;
+                    p.rHipX = -0.25; p.rKneeX = 0.45;
+                    p.lHipX = 0.1; p.lKneeX = 0.2;
+                    p.rHandPose = "L"; // Pointing 1!
+                } else if (countStep === 1) {
+                    // "2" — Step left, pump left hand high!
+                    p.hipX = -0.16; p.hipRotY = 0.2;
+                    p.spineZ = -0.12;
+                    p.lShX = -2.5; p.lShZ = 0.25; p.lElX = -0.2;
+                    p.rShX = 0.2; p.rShZ = -0.45; p.rElX = -1.2;
+                    p.lHipX = -0.25; p.lKneeX = 0.45;
+                    p.rHipX = 0.1; p.rKneeX = 0.2;
+                    p.lHandPose = "peace"; // 2 fingers!
+                } else if (countStep === 2) {
+                    // "3" — Both hands hype pump & deep knee groove!
+                    p.hipY = 0.85 + bounce * 0.16;
+                    p.spineX = 0.14;
+                    p.rShX = -1.7 - bounce * 0.6; p.rShZ = -0.5; p.rElX = -0.8;
+                    p.lShX = -1.7 - bounce * 0.6; p.lShZ = 0.5; p.lElX = -0.8;
+                    p.rHipX = -0.45; p.rKneeX = 0.75;
+                    p.lHipX = -0.45; p.lKneeX = 0.75;
+                    p.rHandPose = "open"; p.lHandPose = "open";
+                } else {
+                    // "4" — Big jump & double-point swagger at camera!
+                    p.hipY = 0.96 + Math.sin(sub * Math.PI) * 0.24;
+                    p.hipRotY = Math.sin(sub * Math.PI * 2) * 0.35;
+                    p.rShX = -1.55; p.rShZ = -0.15; p.rElX = -0.25;
+                    p.lShX = -1.55; p.lShZ = 0.15; p.lElX = -0.25;
+                    p.rHipZ = 0.28 * bounce; p.lHipZ = -0.28 * bounce;
+                    p.rKneeX = 0.35 * bounce; p.lKneeX = 0.35 * bounce;
+                    p.rHandPose = "L"; p.lHandPose = "peace";
+                }
+            }
+            // =================================================================
+            // SCENE 2: "L을 가져가 크림 치즈 허니" — Take the L -> Creamy Wave!
+            // =================================================================
+            else if (sIdx === 1) {
+                if (progress < 0.48) {
+                    // Part A: "L을 가져가" — Classic Take the L Kick-Hop!
+                    p = computeTakeTheLPose(beat);
+                } else {
+                    // Part B: "크림 치즈 허니" — Silky Cream Spread & Honey Drizzle Wave!
+                    const w = (progress - 0.48) / 0.52;
+                    const wave = Math.sin(w * Math.PI * 4);
+                    const wave2 = Math.cos(w * Math.PI * 4);
+
+                    p.hipX = wave * 0.18;
+                    p.hipY = 0.92 + Math.abs(wave2) * 0.07;
+                    p.hipRotY = wave * 0.32;
+                    p.hipRotZ = wave * 0.12;
+                    p.spineY = -wave * 0.22;
+                    p.spineZ = -wave * 0.16;
+                    p.headZ = wave * 0.18;
+                    p.headY = wave * 0.12;
+
+                    // Smooth flowing arm waves (spreading cream cheese & drizzling honey!)
+                    p.rShX = -1.25 + wave2 * 0.35;
+                    p.rShZ = -0.45 - wave * 0.45;
+                    p.rElX = -0.95 + wave * 0.45;
+                    p.lShX = -1.25 - wave2 * 0.35;
+                    p.lShZ = 0.45 - wave * 0.45;
+                    p.lElX = -0.95 - wave * 0.45;
+                    p.rHandPose = "open";
+                    p.lHandPose = "open";
+
+                    // Groovy swaying knees
+                    p.rHipX = -0.25 + wave * 0.2;
+                    p.rKneeX = 0.45 - wave * 0.2;
+                    p.lHipX = -0.25 - wave * 0.2;
+                    p.lKneeX = 0.45 + wave * 0.2;
+                }
+            }
+            // =================================================================
+            // SCENE 3: "L을 가져가 크리스 크로스" — Take the L -> X Criss-Cross!
+            // =================================================================
+            else if (sIdx === 2) {
+                if (progress < 0.45) {
+                    // Part A: "L을 가져가"
+                    p = computeTakeTheLPose(beat);
+                } else {
+                    // Part B: "크리스 크로스" — Energetic X-Arms & Criss-Cross Jumping Legs!
+                    const cc = (progress - 0.45) / 0.55;
+                    const step = Math.floor(cc * 4); // 0: Cross R-over-L, 1: Wide, 2: Cross L-over-R, 3: Wide!
+                    const sub = (cc * 4) % 1;
+                    const jump = Math.sin(sub * Math.PI);
+                    const isCrossed = (step % 2 === 0);
+                    const crossSign = step === 0 ? 1 : -1;
+
+                    p.hipY = 0.93 + jump * 0.20;
+                    p.spineX = isCrossed ? 0.10 : -0.05;
+                    p.headX = isCrossed ? 0.08 : -0.10;
+                    p.headZ = crossSign * (isCrossed ? 0.14 : -0.08);
+
+                    if (isCrossed) {
+                        // ARMS SNAPPED IN BOLD "X" ACROSS CHEST!
+                        p.rShX = -1.35; p.rShY = 0.55; p.rShZ = 0.52;
+                        p.rElX = -0.65;
+                        p.lShX = -1.35; p.lShY = -0.55; p.lShZ = -0.52;
+                        p.lElX = -0.65;
+                        p.rHandPose = "fist"; p.lHandPose = "fist";
+
+                        // LEGS CRISS-CROSSED!
+                        p.rHipX = crossSign * 0.16; p.rHipZ = -0.22; p.rKneeX = 0.18;
+                        p.lHipX = -crossSign * 0.16; p.lHipZ = 0.22; p.lKneeX = 0.18;
+                        p.hipRotY = crossSign * 0.22;
+                    } else {
+                        // ARMS & LEGS FLUNG WIDE OPEN!
+                        p.rShX = -1.1; p.rShY = -0.2; p.rShZ = -1.05;
+                        p.rElX = -0.25;
+                        p.lShX = -1.1; p.lShY = 0.2; p.lShZ = 1.05;
+                        p.lElX = -0.25;
+                        p.rHandPose = "open"; p.lHandPose = "open";
+
+                        p.rHipX = -0.12; p.rHipZ = 0.34; p.rKneeX = 0.24;
+                        p.lHipX = -0.12; p.lHipZ = -0.34; p.lKneeX = 0.24;
+                        p.hipRotY = 0;
+                    }
+                }
+            }
+            // =================================================================
+            // SCENE 4: "L을 가져가 야채" — Take the L -> Veggie Chop & Power Flex!
+            // =================================================================
+            else if (sIdx === 3) {
+                if (progress < 0.45) {
+                    // Part A: "L을 가져가"
+                    p = computeTakeTheLPose(beat);
+                } else if (progress < 0.76) {
+                    // Part B1: "야채" — Playful Rhythmic Veggie Chop-Chop-Chop!
+                    const chopT = (progress - 0.45) / 0.31;
+                    const chop = Math.sin(chopT * Math.PI * 6);
+                    const bounce = Math.abs(Math.cos(chopT * Math.PI * 6));
+
+                    p.hipY = 0.90 + bounce * 0.10;
+                    p.hipX = Math.sin(chopT * Math.PI * 2) * 0.12;
+                    p.spineX = 0.12;
+                    p.headY = chop * 0.12;
+                    p.headX = bounce * 0.12;
+
+                    // Alternating crisp karate veggie chops in front!
+                    p.rShX = -1.25 + chop * 0.55; p.rShZ = -0.25; p.rElX = -0.95;
+                    p.lShX = -1.25 - chop * 0.55; p.lShZ = 0.25; p.lElX = -0.95;
+                    p.rHandPose = "open"; p.lHandPose = "open";
+
+                    p.rHipX = -0.25 - chop * 0.18; p.rKneeX = 0.45;
+                    p.lHipX = -0.25 + chop * 0.18; p.lKneeX = 0.45;
+                } else {
+                    // Part B2: Healthy Veggie Double-Bicep Power Flex!
+                    const flexT = (progress - 0.76) / 0.24;
+                    const pulse = Math.sin(flexT * Math.PI * 2);
+
+                    p.hipY = 0.94 + Math.abs(pulse) * 0.08;
+                    p.spineX = -0.08;
+                    p.headX = -0.05;
+                    p.headZ = pulse * 0.12;
+
+                    // Heroic Double Bicep Flex!
+                    p.rShX = -0.2; p.rShZ = -1.45; p.rElX = -1.75; p.rElZ = 0.35;
+                    p.lShX = -0.2; p.lShZ = 1.45; p.lElX = -1.75; p.lElZ = -0.35;
+                    p.rHandPose = "fist"; p.lHandPose = "fist";
+
+                    p.rHipZ = 0.22; p.rKneeX = 0.22;
+                    p.lHipZ = -0.22; p.lKneeX = 0.22;
+                }
+            }
+            // =================================================================
+            // SCENE 5: "L을 가져가 셀카" — Take the L -> Smartphone V-Sign Selfie!
+            // =================================================================
+            else if (sIdx === 4) {
+                if (progress < 0.42) {
+                    // Part A: "L을 가져가"
+                    p = computeTakeTheLPose(beat);
+                } else {
+                    // Part B: "셀카" — Holding 3D Smartphone + Cute V-Sign Poses + Shutter Flash!
+                    const sf = (progress - 0.42) / 0.58;
+                    const pose2 = sf > 0.52; // Switch to 2nd cute selfie pose halfway!
+
+                    // Trigger crisp camera flash at snap moments
+                    const snapIndex = sf > 0.65 ? 2 : (sf > 0.22 ? 1 : 0);
+                    if (snapIndex > 0 && snapIndex !== state.lastFlashSnap) {
+                        state.lastFlashSnap = snapIndex;
+                        state.flashAlpha = 0.92;
+                    }
+
+                    p.hipX = pose2 ? -0.10 : 0.10;
+                    p.hipY = 0.95 + Math.sin(sf * Math.PI * 4) * 0.025;
+                    p.hipRotY = pose2 ? 0.28 : -0.26;
+                    p.hipRotZ = pose2 ? -0.10 : 0.10;
+                    p.spineZ = pose2 ? 0.12 : -0.12;
+                    p.headZ = pose2 ? -0.22 : 0.20;
+                    p.headY = pose2 ? -0.18 : 0.16;
+                    p.headX = 0.06;
+
+                    // Right Arm extended forward-up holding the 3D Smartphone!
+                    p.rShX = -1.68; p.rShY = 0.25; p.rShZ = -0.22;
+                    p.rElX = -0.42; p.rElY = 0.3;
+                    p.rHandPose = "phone";
+
+                    // Left Arm making a stylish V-Sign near cheek!
+                    p.lShX = pose2 ? -2.05 : -1.85;
+                    p.lShY = -0.25;
+                    p.lShZ = pose2 ? 0.52 : 0.35;
+                    p.lElX = -1.55;
+                    p.lHandPose = "peace";
+
+                    // Cute Popped-Knee Model Stance!
+                    p.rHipX = pose2 ? -0.12 : -0.35;
+                    p.rHipZ = 0.12;
+                    p.rKneeX = pose2 ? 0.12 : 0.58;
+                    p.lHipX = pose2 ? -0.35 : -0.12;
+                    p.lHipZ = -0.12;
+                    p.lKneeX = pose2 ? 0.58 : 0.12;
+                }
+            }
+        }
+
+        // Apply Smooth Skeletal Interpolation (Buttery Transitions!)
+        const smooth = Math.min(1, dt * 15);
+        lerpPos(rig.hips, p.hipX, p.hipY, p.hipZ, smooth);
+        lerpRot(rig.hips, 0, p.hipRotY, p.hipRotZ, smooth);
+        lerpRot(rig.spine, p.spineX, p.spineY, p.spineZ, smooth);
+        lerpRot(rig.head, p.headX, p.headY, p.headZ, smooth);
+
+        lerpRot(rig.rightArm.shoulder, p.rShX, p.rShY || 0, p.rShZ, smooth);
+        lerpRot(rig.rightArm.elbow, p.rElX, p.rElY || 0, p.rElZ || 0, smooth);
+        setHandPose(rig.rightArm, true, p.rHandPose);
+
+        lerpRot(rig.leftArm.shoulder, p.lShX, p.lShY || 0, p.lShZ, smooth);
+        lerpRot(rig.leftArm.elbow, p.lElX, p.lElY || 0, p.lElZ || 0, smooth);
+        setHandPose(rig.leftArm, false, p.lHandPose);
+
+        lerpRot(rig.rightLeg.hip, p.rHipX, 0, p.rHipZ, smooth);
+        lerpRot(rig.rightLeg.knee, p.rKneeX, 0, 0, smooth);
+        lerpRot(rig.rightLeg.ankle, -p.rKneeX * 0.45, 0, 0, smooth);
+
+        lerpRot(rig.leftLeg.hip, p.lHipX, 0, p.lHipZ, smooth);
+        lerpRot(rig.leftLeg.knee, p.lKneeX, 0, 0, smooth);
+        lerpRot(rig.leftLeg.ankle, -p.lKneeX * 0.45, 0, 0, smooth);
+
+        // Secondary Physics Motion: Bouncy Ears & Wagging Tail!
+        const earBounce = Math.sin(beat * Math.PI * 2) * (state.isPlaying ? 0.14 : 0.03);
+        rig.earRefs.forEach(e => {
+            e.pivot.rotation.z = e.baseRotZ + e.side * earBounce;
+            e.pivot.rotation.x = Math.abs(earBounce) * 0.4;
+        });
+        rig.tailGroup.rotation.y = Math.sin(clock * (state.isPlaying ? 10 : 3.5)) * 0.42;
+    }
+
+    /**
+     * Update Stage Lights, Scene 3D VFX Props & Dynamic Camera
+     */
+    function updateStageAndCamera(dt) {
+        const sc = SCENES[state.currentSceneIndex];
+        const t = state.isPlaying ? state.currentTime : state.idleClock;
+
+        // Smooth Background & Lighting Transition per Scene
+        const targetBg = new THREE.Color(sc.bgTop);
+        scene.background.lerp(targetBg, dt * 5);
+        scene.fog.color.lerp(targetBg, dt * 5);
+
+        fillLight.color.lerp(new THREE.Color(sc.lightColor), dt * 6);
+        rimLight.color.lerp(new THREE.Color(sc.rimColor), dt * 6);
+
+        // Audio-reactive floor ring pulse
+        const beatScale = 1 + state.beatEnergy * 0.16 + (state.isPlaying ? Math.abs(Math.sin(t * 6.8)) * 0.05 : 0);
+        floorRingMesh.scale.set(beatScale, beatScale, 1);
+        floorRingMesh.material.color.lerp(new THREE.Color(sc.lightColor), dt * 6);
+        floorRingInner.material.color.lerp(new THREE.Color(sc.rimColor), dt * 6);
+        floorRingInner.rotation.z = t * 0.6;
+
+        // Update Light Pillars
+        stageBackdropMesh.children.forEach(p => {
+            const c = p.userData.idx % 2 === 0 ? sc.lightColor : sc.rimColor;
+            p.material.color.lerp(new THREE.Color(c), dt * 5);
+            p.material.opacity = 0.4 + state.beatEnergy * 0.45;
+        });
+
+        // Toggle & Animate Scene-Specific 3D Floating Props
+        for (let i = 0; i < SCENES.length; i++) {
+            const grp = scenePropsGroup[i];
+            if (!grp) continue;
+            grp.visible = (i === state.currentSceneIndex);
+            if (!grp.visible) continue;
+
+            if (i === 2) {
+                // Scene 3 Criss-Cross X Beams pulsing & spinning
+                grp.children.forEach(beam => {
+                    beam.rotation.z = Math.sin(t * 4 + beam.userData.idx) * 0.22;
+                    beam.position.y = beam.userData.baseY + Math.sin(t * 3 + beam.userData.idx) * 0.12;
+                });
+            } else {
+                grp.children.forEach(item => {
+                    if (item.userData && item.userData.baseAngle !== undefined) {
+                        const a = item.userData.baseAngle + t * item.userData.speed * 0.55;
+                        item.position.x = Math.cos(a) * 1.85;
+                        item.position.z = Math.sin(a) * 1.4 - 0.55;
+                        item.position.y = item.userData.baseY + Math.sin(t * 2.5 + item.userData.baseAngle) * 0.18;
+                        item.rotation.y = t * 1.6;
+                        item.rotation.x = Math.sin(t * 1.4 + item.userData.baseAngle) * 0.3;
+                    }
+                });
+            }
+        }
+
+        // Smooth Orbit + Dynamic Dance Camera Motion
+        state.camYaw += (state.camTargetYaw - state.camYaw) * Math.min(1, dt * 10);
+        state.camPitch += (state.camTargetPitch - state.camPitch) * Math.min(1, dt * 10);
+
+        // Subtle scene-specific dynamic camera angle offset during playback
+        let autoYaw = 0;
+        let camDist = 5.35;
+        let lookY = 1.15;
+
+        if (state.isPlaying) {
+            const sIdx = state.currentSceneIndex;
+            if (sIdx === 0) {
+                camDist = 5.4 - Math.abs(Math.sin(t * 4.2)) * 0.25;
+            } else if (sIdx === 1) {
+                autoYaw = Math.sin(t * 1.5) * 0.18;
+            } else if (sIdx === 2) {
+                camDist = 5.15 - state.beatEnergy * 0.22;
+                autoYaw = Math.sin(t * 3.0) * 0.12;
+            } else if (sIdx === 3) {
+                autoYaw = Math.cos(t * 1.8) * 0.16;
+            } else if (sIdx === 4) {
+                // Zoom in slightly for glamorous Selfie moment!
+                const sStart = state.sceneStarts[4];
+                const sf = Math.max(0, (state.currentTime - sStart) / Math.max(1, state.songDuration - sStart));
+                if (sf > 0.42) {
+                    camDist = 4.35;
+                    lookY = 1.32;
+                    autoYaw = 0.16;
+                }
+            }
+        }
+
+        const totalYaw = state.camYaw + autoYaw;
+        const totalPitch = Math.max(-0.25, Math.min(0.65, state.camPitch));
+        camera.position.x = Math.sin(totalYaw) * Math.cos(totalPitch) * camDist;
+        camera.position.z = Math.cos(totalYaw) * Math.cos(totalPitch) * camDist;
+        camera.position.y = lookY + Math.sin(totalPitch) * camDist + 0.25;
+        camera.lookAt(0, lookY, 0);
+
+        // Decay Camera Shutter Flash
+        if (state.flashAlpha > 0) {
+            state.flashAlpha = Math.max(0, state.flashAlpha - dt * 2.6);
+        }
+    }
+
+    // ----------------------------------------------------------------------------
+    // 7. 2D COMPOSITOR & OVERLAY HUD (9:16 WYSIWYG FOR SCREEN & MP4 VIDEO)
+    // ----------------------------------------------------------------------------
+    let stageCanvas, ctx2d;
+
+    function initCompositor() {
+        stageCanvas = document.getElementById("stageCanvas");
+        ctx2d = stageCanvas.getContext("2d");
+    }
+
+    function drawRoundedRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+    }
+
+    function renderCompositedFrame() {
+        // 1. Render 3D Scene to WebGL Canvas
+        renderer.render(scene, camera);
+
+        // 2. Blit 3D WebGL Frame onto 720x1280 2D Compositing Canvas
+        ctx2d.clearRect(0, 0, CANVAS_W, CANVAS_H);
+        ctx2d.drawImage(webglCanvas, 0, 0, CANVAS_W, CANVAS_H);
+
+        const sc = SCENES[state.currentSceneIndex];
+        const sStart = state.sceneStarts[state.currentSceneIndex];
+        const sEnd = state.currentSceneIndex < SCENES.length - 1 ? state.sceneStarts[state.currentSceneIndex + 1] : state.songDuration;
+        const progress = Math.min(1, Math.max(0, (state.currentTime - sStart) / Math.max(0.5, sEnd - sStart)));
+
+        // Subtle Top & Bottom Cinematic Vignette for Subtitle Legibility
+        const topGrad = ctx2d.createLinearGradient(0, 0, 0, 220);
+        topGrad.addColorStop(0, "rgba(0,0,0,0.58)");
+        topGrad.addColorStop(1, "rgba(0,0,0,0)");
+        ctx2d.fillStyle = topGrad;
+        ctx2d.fillRect(0, 0, CANVAS_W, 220);
+
+        const botGrad = ctx2d.createLinearGradient(0, CANVAS_H - 340, 0, CANVAS_H);
+        botGrad.addColorStop(0, "rgba(0,0,0,0)");
+        botGrad.addColorStop(1, "rgba(0,0,0,0.78)");
+        ctx2d.fillStyle = botGrad;
+        ctx2d.fillRect(0, CANVAS_H - 340, CANVAS_W, 340);
+
+        // 3. Top Scene Pill Badge (Inside video for crisp 5-scene storytelling)
+        ctx2d.save();
+        drawRoundedRect(ctx2d, 36, 44, 240, 52, 26);
+        ctx2d.fillStyle = "rgba(15, 23, 42, 0.72)";
+        ctx2d.fill();
+        ctx2d.strokeStyle = sc.color;
+        ctx2d.lineWidth = 2.5;
+        ctx2d.stroke();
+
+        ctx2d.fillStyle = sc.color;
+        ctx2d.font = "900 22px 'Outfit', 'Noto Sans KR', sans-serif";
+        ctx2d.textAlign = "left";
+        ctx2d.textBaseline = "middle";
+        ctx2d.fillText(`SCENE ${sc.num}/5`, 60, 71);
+
+        ctx2d.fillStyle = "#f8fafc";
+        ctx2d.font = "700 18px 'Noto Sans KR', sans-serif";
+        const charInfo = CHARACTERS.find(c => c.id === state.selectedCharacter);
+        ctx2d.fillText(`${charInfo ? charInfo.emoji + " " + charInfo.name : ""}`, 175, 71);
+        ctx2d.restore();
+
+        // 4. Scene-Specific Stylish Graphic Overlays!
+        if (state.currentSceneIndex === 0 && state.isPlaying) {
+            // Giant Rhythmic Countdown "1", "2", "3", "4" Pop-in!
+            const num = Math.min(4, Math.floor(progress * 4) + 1);
+            const sub = (progress * 4) % 1;
+            const scale = 1.35 - Math.min(1, sub * 3) * 0.35;
+            ctx2d.save();
+            ctx2d.translate(CANVAS_W - 110, 185);
+            ctx2d.scale(scale, scale);
+            ctx2d.font = "900 130px 'Outfit', sans-serif";
+            ctx2d.textAlign = "center";
+            ctx2d.textBaseline = "middle";
+            ctx2d.lineWidth = 10;
+            ctx2d.strokeStyle = "rgba(15, 23, 42, 0.85)";
+            ctx2d.strokeText(String(num), 0, 0);
+            ctx2d.fillStyle = num % 2 === 0 ? "#c084fc" : "#38bdf8";
+            ctx2d.fillText(String(num), 0, 0);
+            ctx2d.restore();
+        } else if (state.currentSceneIndex === 4 && state.isPlaying && progress > 0.42) {
+            // Scene 5 Selfie Camera Viewfinder Frame!
+            ctx2d.save();
+            const pad = 42;
+            const corner = 54;
+            ctx2d.strokeStyle = "rgba(255, 255, 255, 0.88)";
+            ctx2d.lineWidth = 5;
+            // 4 Viewfinder Brackets
+            ctx2d.beginPath();
+            // TL
+            ctx2d.moveTo(pad, pad + corner); ctx2d.lineTo(pad, pad); ctx2d.lineTo(pad + corner, pad);
+            // TR
+            ctx2d.moveTo(CANVAS_W - pad - corner, pad); ctx2d.lineTo(CANVAS_W - pad, pad); ctx2d.lineTo(CANVAS_W - pad, pad + corner);
+            // BL
+            ctx2d.moveTo(pad, CANVAS_H - 250 - corner); ctx2d.lineTo(pad, CANVAS_H - 250); ctx2d.lineTo(pad + corner, CANVAS_H - 250);
+            // BR
+            ctx2d.moveTo(CANVAS_W - pad - corner, CANVAS_H - 250); ctx2d.lineTo(CANVAS_W - pad, CANVAS_H - 250); ctx2d.lineTo(CANVAS_W - pad, CANVAS_H - 250 - corner);
+            ctx2d.stroke();
+
+            // Focus Reticle Center
+            ctx2d.strokeStyle = "rgba(250, 204, 21, 0.85)";
+            ctx2d.lineWidth = 3;
+            ctx2d.strokeRect(CANVAS_W / 2 - 48, 360, 96, 96);
+
+            // SELFIE CAM Label
+            ctx2d.fillStyle = "#f43f5e";
+            ctx2d.beginPath();
+            ctx2d.arc(CANVAS_W - 165, 130, 8, 0, Math.PI * 2);
+            ctx2d.fill();
+            ctx2d.fillStyle = "#ffffff";
+            ctx2d.font = "800 22px 'Outfit', sans-serif";
+            ctx2d.textAlign = "left";
+            ctx2d.fillText("SELFIE 📸", CANVAS_W - 148, 138);
+            ctx2d.restore();
+        }
+
+        // 5. Audio Beat Equalizer Bars (Bottom Subtle Visualizer)
+        ctx2d.save();
+        const barCount = 18;
+        const barW = 14;
+        const barGap = 10;
+        const totalW = barCount * (barW + barGap) - barGap;
+        const startX = (CANVAS_W - totalW) / 2;
+        const baseY = CANVAS_H - 52;
+
+        for (let i = 0; i < barCount; i++) {
+            const distCenter = 1 - Math.abs((i - barCount / 2) / (barCount / 2));
+            let val = 8;
+            if (state.isPlaying) {
+                const wave = Math.abs(Math.sin(state.currentTime * 9 + i * 0.65));
+                val = 10 + (state.beatEnergy * 42 + wave * 24) * (0.45 + distCenter * 0.65);
+            }
+            ctx2d.fillStyle = i % 2 === 0 ? sc.color : sc.accent;
+            ctx2d.globalAlpha = 0.8;
+            drawRoundedRect(ctx2d, startX + i * (barW + barGap), baseY - val, barW, val, 7);
+            ctx2d.fill();
+        }
+        ctx2d.restore();
+
+        // 6. Main Korean Lyric Banner (Bold, Pop-Style Subtitle)
+        ctx2d.save();
+        const cardW = CANVAS_W - 72;
+        const cardH = 128;
+        const cardX = 36;
+        const cardY = CANVAS_H - 210;
+
+        // Subtle pulse scale on beat
+        const lyricPulse = 1 + state.beatEnergy * 0.025;
+        ctx2d.translate(CANVAS_W / 2, cardY + cardH / 2);
+        ctx2d.scale(lyricPulse, lyricPulse);
+        ctx2d.translate(-CANVAS_W / 2, -(cardY + cardH / 2));
+
+        drawRoundedRect(ctx2d, cardX, cardY, cardW, cardH, 28);
+        ctx2d.fillStyle = "rgba(10, 12, 24, 0.78)";
+        ctx2d.fill();
+        ctx2d.strokeStyle = sc.color;
+        ctx2d.lineWidth = 3.5;
+        ctx2d.stroke();
+
+        // Dance Tag Pill
+        ctx2d.fillStyle = sc.color;
+        ctx2d.font = "800 20px 'Noto Sans KR', sans-serif";
+        ctx2d.textAlign = "center";
+        ctx2d.fillText(`★ ${sc.danceTag} ★`, CANVAS_W / 2, cardY + 34);
+
+        // Lyric Main Text
+        ctx2d.font = "900 44px 'Noto Sans KR', 'Black Han Sans', sans-serif";
+        ctx2d.fillStyle = "#ffffff";
+        ctx2d.shadowColor = sc.color;
+        ctx2d.shadowBlur = 14;
+        ctx2d.fillText(sc.lyric, CANVAS_W / 2, cardY + 90);
+        ctx2d.restore();
+
+        // 7. Camera Shutter Flash Overlay (Scene 5 Selfie!)
+        if (state.flashAlpha > 0.01) {
+            ctx2d.fillStyle = `rgba(255, 255, 255, ${state.flashAlpha})`;
+            ctx2d.fillRect(0, 0, CANVAS_W, CANVAS_H);
+        }
+    }
+
+    // ----------------------------------------------------------------------------
+    // 8. AUDIO ENGINE (MP3 + WEBAUDIO ANALYSER + RECORDING BUS + FALLBACK BEAT)
+    // ----------------------------------------------------------------------------
+    const audioEl = document.getElementById("bgAudio");
+    let audioCtx = null;
+    let analyser = null;
+    let freqData = null;
+    let mediaStreamDest = null;
+    let audioSourceConnected = false;
+    let fallbackBeatTimer = null;
+    let fallbackStep = 0;
+
+    function initAudioSystem() {
+        audioEl.src = SONG_URL;
+        audioEl.volume = state.audioVolume;
+
+        audioEl.addEventListener("loadedmetadata", () => {
+            if (audioEl.duration && isFinite(audioEl.duration) && audioEl.duration > 3) {
+                state.songDuration = audioEl.duration;
+                state.mp3Loaded = true;
+                // Auto-distribute the 5 scene start times proportionally to actual MP3 length
+                SCENES.forEach((sc, idx) => {
+                    state.sceneStarts[idx] = Number((sc.ratioStart * state.songDuration).toFixed(1));
+                });
+                renderTimingInputs();
+                updateTimeLabels();
+                setAudioBadge("ready", `원곡 준비 완료 (${formatTime(state.songDuration)})`);
+            }
+        });
+
+        audioEl.addEventListener("canplaythrough", () => {
+            state.mp3Loaded = true;
+            setAudioBadge("ready", `원곡 MP3 연결됨 (${formatTime(state.songDuration)})`);
+        });
+
+        audioEl.addEventListener("error", () => {
+            // Fallback to built-in WebAudio groove beat if network blocks external MP3
+            state.mp3Loaded = false;
+            state.useFallbackBeat = true;
+            setAudioBadge("fallback", "내장 리듬 비트 모드");
+            updateAudioModeButton();
+            showToast("외부 음원 연결이 제한되어 내장 댄스 비트로 자동 전환되었습니다.");
+        });
+
+        audioEl.addEventListener("ended", () => {
+            handlePlaybackEnded();
+        });
+    }
+
+    function ensureAudioContext() {
+        if (!audioCtx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new AC();
+            analyser = audioCtx.createAnalyser();
+            analyser.fftSize = 128;
+            freqData = new Uint8Array(analyser.frequencyBinCount);
+            mediaStreamDest = audioCtx.createMediaStreamDestination();
+            analyser.connect(audioCtx.destination);
+            analyser.connect(mediaStreamDest);
+        }
+        if (audioCtx.state === "suspended") {
+            audioCtx.resume();
+        }
+        if (!audioSourceConnected && !state.useFallbackBeat) {
+            try {
+                const src = audioCtx.createMediaElementSource(audioEl);
+                src.connect(analyser);
+                audioSourceConnected = true;
+            } catch (err) {
+                console.warn("MediaElementSource hook skipped:", err);
+            }
+        }
+    }
+
+    // Built-in Funky 128-BPM WebAudio Synth Beat (Backup when offline or user toggles)
+    function startFallbackBeat() {
+        stopFallbackBeat();
+        ensureAudioContext();
+        const stepMs = (60 / 128 / 2) * 1000; // 8th notes at 128 BPM
+        const notes = [261.63, 311.13, 349.23, 392.0, 466.16, 392.0, 349.23, 311.13];
+
+        fallbackBeatTimer = setInterval(() => {
+            if (!state.isPlaying || !state.useFallbackBeat || !audioCtx) return;
+            const now = audioCtx.currentTime;
+            const step = fallbackStep % 8;
+
+            // Kick on 0, 2, 4, 6
+            if (step % 2 === 0) {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.frequency.setValueAtTime(140, now);
+                osc.frequency.exponentialRampToValueAtTime(42, now + 0.12);
+                gain.gain.setValueAtTime(0.42 * state.audioVolume, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+                osc.connect(gain);
+                gain.connect(analyser);
+                osc.start(now);
+                osc.stop(now + 0.15);
+            }
+            // Funky Lead Pluck
+            const lead = audioCtx.createOscillator();
+            const lGain = audioCtx.createGain();
+            lead.type = "triangle";
+            lead.frequency.setValueAtTime(notes[step], now);
+            lGain.gain.setValueAtTime(0.16 * state.audioVolume, now);
+            lGain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+            lead.connect(lGain);
+            lGain.connect(analyser);
+            lead.start(now);
+            lead.stop(now + 0.18);
+
+            fallbackStep++;
+        }, stepMs);
+    }
+
+    function stopFallbackBeat() {
+        if (fallbackBeatTimer) {
+            clearInterval(fallbackBeatTimer);
+            fallbackBeatTimer = null;
+        }
+    }
+
+    function sampleBeatEnergy() {
+        if (!analyser || !freqData || !state.isPlaying) {
+            state.beatEnergy *= 0.85;
+            return;
+        }
+        analyser.getByteFrequencyData(freqData);
+        let sum = 0;
+        const bins = 12; // Bass + low-mid punch
+        for (let i = 0; i < bins; i++) sum += freqData[i];
+        const normalized = sum / (bins * 255);
+        state.beatEnergy = state.beatEnergy * 0.65 + normalized * 0.35;
+    }
+
+    // ----------------------------------------------------------------------------
+    // 9. PLAYBACK & SCENE SYNCHRONIZATION LOGIC
+    // ----------------------------------------------------------------------------
+    function getSceneIndexForTime(t) {
+        let idx = 0;
+        for (let i = 0; i < state.sceneStarts.length; i++) {
+            if (t >= state.sceneStarts[i] - 0.03) {
+                idx = i;
+            }
+        }
+        return idx;
+    }
+
+    async function startPlayback(fromTime = null) {
+        ensureAudioContext();
+        if (fromTime !== null) {
+            state.currentTime = Math.max(0, Math.min(state.songDuration - 0.05, fromTime));
+            if (!state.useFallbackBeat) {
+                try { audioEl.currentTime = state.currentTime; } catch (e) {}
+            }
+        }
+        state.isPlaying = true;
+        state.lastFlashSnap = -1;
+
+        if (!state.useFallbackBeat) {
+            try {
+                audioEl.volume = state.audioVolume;
+                await audioEl.play();
+            } catch (err) {
+                console.warn("MP3 play failed, switching to fallback beat:", err);
+                state.useFallbackBeat = true;
+                updateAudioModeButton();
+                setAudioBadge("fallback", "내장 리듬 비트 모드");
+                startFallbackBeat();
+            }
+        } else {
+            startFallbackBeat();
+        }
+        updatePlayButtonUI();
+    }
+
+    function pausePlayback() {
+        state.isPlaying = false;
+        audioEl.pause();
+        stopFallbackBeat();
+        updatePlayButtonUI();
+    }
+
+    function handlePlaybackEnded() {
+        if (state.isRecording) {
+            stopMp4Recording();
+            pausePlayback();
+            return;
+        }
+        if (state.loopSingleScene) {
+            jumpToScene(state.currentSceneIndex, true);
+        } else {
+            // Loop full song cleanly or stop at start
+            state.currentTime = 0;
+            state.currentSceneIndex = 0;
+            pausePlayback();
+            updateSceneListUI();
+            updateTimeLabels();
+        }
+    }
+
+    function jumpToScene(idx, autoPlay = true) {
+        state.currentSceneIndex = idx;
+        state.lastFlashSnap = -1;
+        const targetT = state.sceneStarts[idx];
+        state.currentTime = targetT;
+        if (!state.useFallbackBeat && state.mp3Loaded) {
+            try { audioEl.currentTime = targetT; } catch (e) {}
+        }
+        updateSceneListUI();
+        updateTimeLabels();
+        if (autoPlay) {
+            startPlayback(targetT);
+        }
+    }
+
+    // ----------------------------------------------------------------------------
+    // 10. 9:16 MP4 VIDEO RECORDING & SAVING
+    // ----------------------------------------------------------------------------
+    function getBestMp4MimeType() {
+        const candidates = [
+            "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+            "video/mp4;codecs=h264,aac",
+            "video/mp4;codecs=avc1",
+            "video/mp4",
+            "video/webm;codecs=vp9,opus",
+            "video/webm;codecs=vp8,opus",
+            "video/webm"
+        ];
+        for (const mime of candidates) {
+            if (typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(mime)) {
+                return mime;
+            }
+        }
+        return "";
+    }
+
+    async function startMp4Recording() {
+        if (typeof MediaRecorder === "undefined") {
+            showToast("현재 브라우저는 영상 녹화(MediaRecorder)를 지원하지 않습니다.");
+            return;
+        }
+        if (state.isRecording) {
+            stopMp4Recording();
+            return;
+        }
+
+        ensureAudioContext();
+
+        // Force full 5-scene mode from 0:00 for a complete 9:16 video
+        state.loopSingleScene = false;
+        updateLoopModeUI();
+
+        const mimeType = getBestMp4MimeType();
+        if (!mimeType) {
+            showToast("지원되는 비디오 녹화 코덱을 찾을 수 없습니다.");
+            return;
+        }
+
+        // Capture 30 FPS 720x1280 9:16 Video Track + WebAudio Track
+        const videoStream = stageCanvas.captureStream(30);
+        const tracks = [...videoStream.getVideoTracks()];
+        if (mediaStreamDest && mediaStreamDest.stream.getAudioTracks().length > 0) {
+            tracks.push(...mediaStreamDest.stream.getAudioTracks());
+        }
+        const combinedStream = new MediaStream(tracks);
+
+        state.recordedChunks = [];
+        try {
+            state.mediaRecorder = new MediaRecorder(combinedStream, {
+                mimeType,
+                videoBitsPerSecond: 4500000 // Crisp 4.5 Mbps 9:16 HD
+            });
+        } catch (err) {
+            state.mediaRecorder = new MediaRecorder(combinedStream);
+        }
+
+        const actualMime = state.mediaRecorder.mimeType || mimeType;
+        const isMp4 = actualMime.includes("mp4");
+
+        state.mediaRecorder.ondataavailable = (e) => {
+            if (e.data && e.data.size > 0) {
+                state.recordedChunks.push(e.data);
+            }
+        };
+
+        state.mediaRecorder.onstop = () => {
+            const blob = new Blob(state.recordedChunks, { type: actualMime });
+            if (state.lastBlobUrl) URL.revokeObjectURL(state.lastBlobUrl);
+            const url = URL.createObjectURL(blob);
+            state.lastBlobUrl = url;
+
+            const ext = isMp4 ? "mp4" : "webm";
+            const fileName = `take-the-l-${state.selectedCharacter}-9x16.${ext}`;
+
+            // Trigger automatic download
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+
+            // Show Export Preview Modal
+            const videoEl = document.getElementById("exportedVideoPreview");
+            const dlLink = document.getElementById("downloadVideoLink");
+            const formatInfo = document.getElementById("exportFormatInfo");
+
+            videoEl.src = url;
+            dlLink.href = url;
+            dlLink.download = fileName;
+            formatInfo.textContent = isMp4
+                ? `해상도 720×1280 (9:16) · MP4 형식으로 자동 다운로드되었습니다.`
+                : `해상도 720×1280 (9:16) · 브라우저 호환성으로 WebM 형식으로 저장되었습니다.`;
+
+            document.getElementById("exportModal").classList.remove("hidden");
+            showToast(`9:16 영상 저장 완료! (${fileName})`);
+        };
+
+        state.isRecording = true;
+        state.recordStartTime = performance.now();
+        state.mediaRecorder.start(200);
+        updateRecordUI(true);
+
+        // Start song from 0:00 (Scene 1)
+        await startPlayback(0);
+        showToast("9:16 MP4 녹화를 시작합니다! 5장면이 끝나면 자동 저장됩니다.");
+    }
+
+    function stopMp4Recording() {
+        if (!state.isRecording) return;
+        state.isRecording = false;
+        updateRecordUI(false);
+        if (state.mediaRecorder && state.mediaRecorder.state !== "inactive") {
+            state.mediaRecorder.stop();
+        }
+    }
+
+    // ----------------------------------------------------------------------------
+    // 11. UI RENDERING & EVENT BINDINGS
+    // ----------------------------------------------------------------------------
+    function buildUI() {
+        // 1. Character Grid
+        const charGrid = document.getElementById("characterGrid");
+        charGrid.innerHTML = "";
+        CHARACTERS.forEach(c => {
+            const btn = document.createElement("button");
+            btn.dataset.charId = c.id;
+            btn.className = "char-btn flex flex-col items-center justify-center py-2.5 px-1 rounded-2xl bg-slate-900/80 border border-white/10 hover:border-pink-400/60 transition active:scale-95";
+            btn.innerHTML = `
+                <span class="text-2xl mb-1">${c.emoji}</span>
+                <span class="text-xs font-bold text-slate-100">${c.name}</span>
+            `;
+            btn.addEventListener("click", () => {
+                state.selectedCharacter = c.id;
+                loadCharacter(c.id);
+                updateCharacterUI();
+                showToast(`${c.emoji} ${c.name} 캐릭터로 변경되었습니다!`);
+            });
+            charGrid.appendChild(btn);
+        });
+        updateCharacterUI();
+
+        // 2. Props Grid
+        const propsGrid = document.getElementById("propsGrid");
+        propsGrid.innerHTML = "";
+        PROPS_LIST.forEach(pr => {
+            const btn = document.createElement("button");
+            btn.dataset.propId = pr.id;
+            btn.className = "prop-btn flex flex-col items-center justify-center py-2.5 px-2 rounded-2xl bg-slate-900/80 border border-white/10 hover:border-cyan-400/60 transition active:scale-95";
+            btn.innerHTML = `
+                <span class="text-xl mb-1">${pr.emoji}</span>
+                <span class="text-xs font-bold text-slate-100">${pr.name}</span>
+            `;
+            btn.addEventListener("click", () => {
+                state.activeProps[pr.id] = !state.activeProps[pr.id];
+                syncVisibleProps();
+                updatePropsUI();
+            });
+            propsGrid.appendChild(btn);
+        });
+        updatePropsUI();
+
+        // 3. 5 Scenes Selector List
+        const sceneList = document.getElementById("sceneList");
+        sceneList.innerHTML = "";
+        SCENES.forEach((sc, idx) => {
+            const card = document.createElement("button");
+            card.dataset.sceneIdx = idx;
+            card.className = "scene-card w-full text-left px-3.5 py-2.5 rounded-2xl bg-slate-900/75 border border-white/10 hover:border-white/25 transition flex items-center justify-between gap-2";
+            card.innerHTML = `
+                <div class="flex items-center gap-3 min-w-0">
+                    <span class="w-7 h-7 rounded-xl flex items-center justify-center font-black text-xs text-slate-950 shrink-0" style="background:${sc.color}">${sc.num}</span>
+                    <div class="min-w-0">
+                        <div class="text-xs sm:text-sm font-extrabold text-white truncate">${sc.lyric}</div>
+                        <div class="text-[11px] text-slate-400 truncate">${sc.subtitle}</div>
+                    </div>
+                </div>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/5 text-slate-300 border border-white/10 shrink-0">장면 ${sc.num}</span>
+            `;
+            card.addEventListener("click", () => {
+                jumpToScene(idx, true);
+            });
+            sceneList.appendChild(card);
+        });
+        updateSceneListUI();
+
+        // 4. Timing Fine-Tune Inputs
+        renderTimingInputs();
+
+        // 5. Transport & Control Listeners
+        document.getElementById("playPauseBtn").addEventListener("click", () => {
+            if (state.isPlaying) pausePlayback();
+            else startPlayback();
+        });
+
+        document.getElementById("restartBtn").addEventListener("click", () => {
+            jumpToScene(0, true);
+        });
+
+        document.getElementById("loopModeBtn").addEventListener("click", () => {
+            state.loopSingleScene = !state.loopSingleScene;
+            updateLoopModeUI();
+            showToast(state.loopSingleScene ? "현재 장면만 반복 재생합니다." : "5장면 전체 연속 재생 모드입니다.");
+        });
+
+        document.getElementById("recordMp4Btn").addEventListener("click", () => {
+            startMp4Recording();
+        });
+
+        document.getElementById("clearPropsBtn").addEventListener("click", () => {
+            Object.keys(state.activeProps).forEach(k => state.activeProps[k] = false);
+            syncVisibleProps();
+            updatePropsUI();
+            showToast("모든 소품을 해제했습니다.");
+        });
+
+        document.getElementById("audioModeToggleBtn").addEventListener("click", () => {
+            if (state.useFallbackBeat && !state.mp3Loaded) {
+                showToast("원곡 MP3를 불러오는 중이거나 네트워크 제한 상태입니다.");
+                return;
+            }
+            const wasPlaying = state.isPlaying;
+            pausePlayback();
+            state.useFallbackBeat = !state.useFallbackBeat;
+            updateAudioModeButton();
+            if (wasPlaying) startPlayback(state.currentTime);
+        });
+
+        document.getElementById("volumeSlider").addEventListener("input", (e) => {
+            state.audioVolume = parseFloat(e.target.value);
+            audioEl.volume = state.audioVolume;
+            document.getElementById("volumeLabel").textContent = `${Math.round(state.audioVolume * 100)}%`;
+        });
+
+        document.getElementById("resetTimingBtn").addEventListener("click", () => {
+            SCENES.forEach((sc, idx) => {
+                state.sceneStarts[idx] = Number((sc.ratioStart * state.songDuration).toFixed(1));
+            });
+            renderTimingInputs();
+            showToast("장면 전환 타이밍이 기본값으로 복원되었습니다.");
+        });
+
+        document.getElementById("resetCamBtn").addEventListener("click", () => {
+            state.camTargetYaw = 0;
+            state.camTargetPitch = 0.08;
+        });
+
+        // Progress Bar Scrubbing
+        const progressTrack = document.getElementById("progressBarTrack");
+        progressTrack.addEventListener("click", (e) => {
+            const rect = progressTrack.getBoundingClientRect();
+            const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+            const targetTime = ratio * state.songDuration;
+            state.currentTime = targetTime;
+            state.currentSceneIndex = getSceneIndexForTime(targetTime);
+            if (!state.useFallbackBeat && state.mp3Loaded) {
+                try { audioEl.currentTime = targetTime; } catch (err) {}
+            }
+            updateSceneListUI();
+            updateTimeLabels();
+        });
+
+        // Modal Close Handlers
+        const closeModal = () => {
+            document.getElementById("exportModal").classList.add("hidden");
+            document.getElementById("exportedVideoPreview").pause();
+        };
+        document.getElementById("closeModalBtn").addEventListener("click", closeModal);
+        document.getElementById("closeModalBtn2").addEventListener("click", closeModal);
+
+        // Mouse & Touch Camera Drag on Stage Canvas
+        const onDragStart = (x, y) => {
+            state.isDragging = true;
+            state.dragStartX = x;
+            state.dragStartY = y;
+            const hint = document.getElementById("dragHint");
+            if (hint) hint.style.opacity = "0";
+        };
+        const onDragMove = (x, y) => {
+            if (!state.isDragging) return;
+            const dx = x - state.dragStartX;
+            const dy = y - state.dragStartY;
+            state.dragStartX = x;
+            state.dragStartY = y;
+            state.camTargetYaw -= dx * 0.008;
+            state.camTargetPitch = Math.max(-0.2, Math.min(0.6, state.camTargetPitch + dy * 0.006));
+        };
+        const onDragEnd = () => { state.isDragging = false; };
+
+        stageCanvas.addEventListener("mousedown", e => onDragStart(e.clientX, e.clientY));
+        window.addEventListener("mousemove", e => onDragMove(e.clientX, e.clientY));
+        window.addEventListener("mouseup", onDragEnd);
+
+        stageCanvas.addEventListener("touchstart", e => {
+            if (e.touches.length === 1) onDragStart(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: true });
+        stageCanvas.addEventListener("touchmove", e => {
+            if (e.touches.length === 1) onDragMove(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: true });
+        stageCanvas.addEventListener("touchend", onDragEnd);
+    }
+
+    function renderTimingInputs() {
+        const grid = document.getElementById("timingInputsGrid");
+        grid.innerHTML = "";
+        SCENES.forEach((sc, idx) => {
+            const wrap = document.createElement("div");
+            wrap.className = "flex flex-col items-center";
+            wrap.innerHTML = `
+                <label class="text-[10px] text-slate-400 mb-0.5">장면${sc.num}</label>
+                <input type="number" step="0.1" min="0" value="${state.sceneStarts[idx]}"
+                    class="w-full text-center text-xs py-1 px-1 rounded-lg bg-slate-900 border border-white/15 text-white focus:border-pink-400 outline-none">
+            `;
+            const inp = wrap.querySelector("input");
+            inp.addEventListener("change", () => {
+                const v = parseFloat(inp.value);
+                if (!isNaN(v) && v >= 0) {
+                    state.sceneStarts[idx] = v;
+                }
+            });
+            grid.appendChild(wrap);
+        });
+    }
+
+    function updateCharacterUI() {
+        document.querySelectorAll(".char-btn").forEach(btn => {
+            btn.classList.toggle("btn-active-chip", btn.dataset.charId === state.selectedCharacter);
+        });
+        const c = CHARACTERS.find(x => x.id === state.selectedCharacter);
+        document.getElementById("activeCharName").textContent = c ? `${c.emoji} ${c.name}` : "";
+    }
+
+    function updatePropsUI() {
+        document.querySelectorAll(".prop-btn").forEach(btn => {
+            btn.classList.toggle("btn-active-chip", !!state.activeProps[btn.dataset.propId]);
+        });
+    }
+
+    function updateSceneListUI() {
+        document.querySelectorAll(".scene-card").forEach(card => {
+            card.classList.toggle("scene-card-active", Number(card.dataset.sceneIdx) === state.currentSceneIndex);
+        });
+        document.getElementById("currentSceneBadge").textContent = `장면 ${state.currentSceneIndex + 1} / 5`;
+    }
+
+    function updatePlayButtonUI() {
+        document.getElementById("playIcon").textContent = state.isPlaying ? "⏸" : "▶";
+        document.getElementById("playText").textContent = state.isPlaying ? "일시정지" : "전체 춤 재생";
+    }
+
+    function updateLoopModeUI() {
+        document.getElementById("loopModeText").textContent = state.loopSingleScene ? "장면 반복" : "전체 재생";
+        document.getElementById("loopModeBtn").classList.toggle("btn-active-chip", state.loopSingleScene);
+    }
+
+    function updateAudioModeButton() {
+        document.getElementById("audioSourceIcon").textContent = state.useFallbackBeat ? "🥁" : "🎵";
+        document.getElementById("audioSourceText").textContent = state.useFallbackBeat ? "내장 비트" : "원곡 MP3";
+    }
+
+    function updateRecordUI(recording) {
+        const badge = document.getElementById("recordingOverlayBadge");
+        const icon = document.getElementById("recordBtnIcon");
+        const text = document.getElementById("recordBtnText");
+        badge.classList.toggle("hidden", !recording);
+        icon.textContent = recording ? "⏹" : "🎬";
+        text.textContent = recording ? "녹화 중지 및 지금 저장" : "9:16 MP4 영상 저장하기";
+    }
+
+    function setAudioBadge(status, label) {
+        const el = document.getElementById("audioStatusBadge");
+        const dotColor = status === "ready" ? "bg-emerald-400" : (status === "fallback" ? "bg-cyan-400" : "bg-amber-400");
+        el.innerHTML = `<span class="w-2 h-2 rounded-full ${dotColor}"></span><span>${label}</span>`;
+    }
+
+    function formatTime(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return `${m}:${r < 10 ? "0" : ""}${r}`;
+    }
+
+    function updateTimeLabels() {
+        document.getElementById("timeCurrentLabel").textContent = formatTime(state.currentTime);
+        document.getElementById("timeTotalLabel").textContent = formatTime(state.songDuration);
+        const pct = Math.min(100, Math.max(0, (state.currentTime / Math.max(1, state.songDuration)) * 100));
+        document.getElementById("progressBarFill").style.width = `${pct}%`;
+    }
+
+    function showToast(msg) {
+        const container = document.getElementById("toastContainer");
+        const el = document.createElement("div");
+        el.className = "px-4 py-2.5 rounded-2xl bg-slate-900/95 border border-pink-400/40 text-white text-xs font-semibold shadow-2xl backdrop-blur-md transition-all duration-300";
+        el.textContent = msg;
+        container.appendChild(el);
+        setTimeout(() => {
+            el.style.opacity = "0";
+            el.style.transform = "translateY(8px)";
+            setTimeout(() => el.remove(), 320);
+        }, 2600);
+    }
+
+    // ----------------------------------------------------------------------------
+    // 12. MAIN ANIMATION LOOP
+    // ----------------------------------------------------------------------------
+    function animate(ts) {
+        requestAnimationFrame(animate);
+
+        const dt = state.lastFrameTs ? Math.min(0.05, (ts - state.lastFrameTs) / 1000) : 0.016;
+        state.lastFrameTs = ts;
+        state.idleClock += dt;
+
+        // Advance Playback Clock
+        if (state.isPlaying) {
+            if (!state.useFallbackBeat && state.mp3Loaded && !audioEl.paused) {
+                state.currentTime = audioEl.currentTime;
+            } else {
+                state.currentTime += dt;
+                if (state.currentTime >= state.songDuration) {
+                    handlePlaybackEnded();
+                }
+            }
+
+            // Handle Single-Scene Loop Mode
+            if (state.loopSingleScene && !state.isRecording) {
+                const sEnd = state.currentSceneIndex < SCENES.length - 1
+                    ? state.sceneStarts[state.currentSceneIndex + 1]
+                    : state.songDuration;
+                if (state.currentTime >= sEnd - 0.04) {
+                    jumpToScene(state.currentSceneIndex, true);
+                }
+            } else {
+                // Auto-advance scene based on current song timestamp
+                const detectedScene = getSceneIndexForTime(state.currentTime);
+                if (detectedScene !== state.currentSceneIndex) {
+                    state.currentSceneIndex = detectedScene;
+                    state.lastFlashSnap = -1;
+                    updateSceneListUI();
+                }
+            }
+            updateTimeLabels();
+        }
+
+        // Update Recording Timer Display
+        if (state.isRecording) {
+            const elapsed = (performance.now() - state.recordStartTime) / 1000;
+            const m = String(Math.floor(elapsed / 60)).padStart(2, "0");
+            const s = String(Math.floor(elapsed % 60)).padStart(2, "0");
+            document.getElementById("recTimerText").textContent = `REC ${m}:${s}`;
+        }
+
+        sampleBeatEnergy();
+        updateChoreography(dt);
+        updateStageAndCamera(dt);
+        renderCompositedFrame();
+    }
+
+    // Start Everything Cleanly on Window Load
+    window.onload = function () {
+        initCompositor();
+        initThreeJS();
+        initAudioSystem();
+        buildUI();
+        updateTimeLabels();
+        requestAnimationFrame(animate);
+    };
+    </script>
+</body>
+</html>
