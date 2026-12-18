@@ -1,1 +1,879 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>크리스마스 카드 만들기</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Inter & Noto Sans KR) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans KR', 'Inter', sans-serif;
+            background-color: #09090b; /* zinc-950 */
+            color: #f4f4f5; /* zinc-100 */
+        }
+        /* 커스텀 스크롤바 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #18181b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #3f3f46;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #52525b;
+        }
+        /* 9:16 미리보기 텍스트 그림자 */
+        .card-text-shadow {
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9), 0 1px 4px rgba(0, 0, 0, 0.8), 0 0 20px rgba(0,0,0,0.6);
+        }
+        /* 눈 내리는 로딩 애니메이션 */
+        @keyframes snowfall {
+            0% { transform: translateY(-10px) rotate(0deg); opacity: 0; }
+            20% { opacity: 1; }
+            100% { transform: translateY(100px) rotate(360deg); opacity: 0; }
+        }
+        .snow-dot {
+            animation: snowfall 2.5s infinite linear;
+        }
+        .snow-dot:nth-child(2) { animation-delay: 0.5s; left: 25%; }
+        .snow-dot:nth-child(3) { animation-delay: 1.0s; left: 50%; }
+        .snow-dot:nth-child(4) { animation-delay: 1.5s; left: 75%; }
+        .snow-dot:nth-child(5) { animation-delay: 0.8s; left: 85%; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
 
+    <!-- 상단 헤더 -->
+    <header class="border-b border-zinc-800 bg-zinc-900/80 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-red-600 to-rose-800 flex items-center justify-center shadow-lg shadow-red-900/30">
+                    <i data-lucide="gift" class="w-5 h-5 text-white"></i>
+                </div>
+                <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">
+                    크리스마스 카드 만들기
+                </h1>
+            </div>
+            <div class="flex items-center gap-2 text-xs text-zinc-400">
+                <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-800 border border-zinc-700">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    나노바나나 최신 모델 적용
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <!-- 알림 메시지 박스 (alert 대체) -->
+    <div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- 메인 컨텐츠 영역 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+            <!-- 좌측: 카드 설정 및 입력 패널 -->
+            <section class="lg:col-span-7 flex flex-col gap-6 bg-zinc-900/70 border border-zinc-800 rounded-2xl p-5 sm:p-6 shadow-xl">
+                
+                <!-- 1. 첨부 이미지 (카메라 촬영 / 업로드) -->
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <label class="text-sm font-semibold text-zinc-200 flex items-center gap-2">
+                            <i data-lucide="image-plus" class="w-4 h-4 text-red-400"></i>
+                            원본 이미지 첨부 <span class="text-xs font-normal text-zinc-400">(선택사항)</span>
+                        </label>
+                        <button id="clear-image-btn" type="button" class="hidden text-xs text-zinc-400 hover:text-red-400 flex items-center gap-1 transition-colors">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> 삭제
+                        </button>
+                    </div>
+                    
+                    <div id="image-upload-area" class="grid grid-cols-2 gap-3">
+                        <label class="flex flex-col items-center justify-center gap-2 p-4 rounded-xl border border-dashed border-zinc-700 bg-zinc-950/60 hover:bg-zinc-800/60 hover:border-red-500/50 cursor-pointer transition-all">
+                            <i data-lucide="upload" class="w-5 h-5 text-zinc-400"></i>
+                            <span class="text-xs sm:text-sm font-medium text-zinc-300">이미지 업로드</span>
+                            <input type="file" id="file-upload" accept="image/*" class="hidden">
+                        </label>
+                        <button type="button" id="open-camera-btn" class="flex flex-col items-center justify-center gap-2 p-4 rounded-xl border border-dashed border-zinc-700 bg-zinc-950/60 hover:bg-zinc-800/60 hover:border-red-500/50 cursor-pointer transition-all">
+                            <i data-lucide="camera" class="w-5 h-5 text-zinc-400"></i>
+                            <span class="text-xs sm:text-sm font-medium text-zinc-300">카메라 촬영</span>
+                        </button>
+                    </div>
+
+                    <!-- 첨부된 이미지 미리보기 -->
+                    <div id="attached-preview-wrapper" class="hidden flex items-center gap-3 p-2.5 rounded-xl bg-zinc-950 border border-zinc-800">
+                        <img id="attached-preview-img" src="" alt="첨부된 원본 이미지" class="w-12 h-12 rounded-lg object-cover border border-zinc-700">
+                        <div class="flex-1 min-w-0">
+                            <p id="attached-file-name" class="text-xs font-medium text-zinc-200 truncate"></p>
+                            <p class="text-[11px] text-emerald-400">카드 생성 시 이 이미지가 반영됩니다.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. 스타일 선택 -->
+                <div class="space-y-2.5">
+                    <label class="text-sm font-semibold text-zinc-200 flex items-center gap-2">
+                        <i data-lucide="palette" class="w-4 h-4 text-red-400"></i>
+                        이미지 스타일 선택
+                    </label>
+                    <div id="style-buttons" class="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                        <!-- JS로 동적 생성 -->
+                    </div>
+                </div>
+
+                <!-- 3. 프롬프트 입력 및 추천 프롬프트 -->
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <label for="prompt-input" class="text-sm font-semibold text-zinc-200 flex items-center gap-2">
+                            <i data-lucide="wand-2" class="w-4 h-4 text-red-400"></i>
+                            이미지 프롬프트
+                        </label>
+                        <button type="button" id="refresh-prompts-btn" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-medium text-zinc-200 transition-colors">
+                            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i>
+                            추천 프롬프트 10개 자동 생성
+                        </button>
+                    </div>
+                    <textarea id="prompt-input" rows="3" placeholder="원하는 크리스마스 카드 분위기를 입력하거나 아래 추천 프롬프트를 선택하세요." class="w-full rounded-xl bg-zinc-950 border border-zinc-700 focus:border-red-500 focus:ring-1 focus:ring-red-500 px-3.5 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 outline-none resize-none transition-all"></textarea>
+                    
+                    <!-- 추천 프롬프트 목록 -->
+                    <div class="space-y-2">
+                        <p class="text-xs text-zinc-400">추천 프롬프트 (클릭하여 적용)</p>
+                        <div id="recommended-prompts-list" class="flex flex-wrap gap-2 max-h-36 overflow-y-auto pr-1">
+                            <!-- JS로 동적 생성 -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 이미지 생성 버튼 -->
+                <button id="generate-btn" type="button" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 active:scale-[0.99] text-white font-bold text-sm sm:text-base shadow-lg shadow-red-900/30 flex items-center justify-center gap-2 transition-all">
+                    <i data-lucide="sparkles" class="w-5 h-5"></i>
+                    크리스마스 카드 이미지 생성하기
+                </button>
+
+                <hr class="border-zinc-800">
+
+                <!-- 4. 사용자 입력 및 인사말 프리셋 -->
+                <div class="space-y-4">
+                    <h2 class="text-sm font-semibold text-zinc-200 flex items-center gap-2">
+                        <i data-lucide="message-square-heart" class="w-4 h-4 text-red-400"></i>
+                        카드 문구 입력
+                    </h2>
+                    
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="space-y-1.5">
+                            <label for="to-input" class="text-xs text-zinc-400">받는 사람 <span class="text-zinc-600">(선택)</span></label>
+                            <input type="text" id="to-input" placeholder="예: 사랑하는 가족에게" class="w-full rounded-xl bg-zinc-950 border border-zinc-700 focus:border-red-500 px-3.5 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 outline-none transition-all">
+                        </div>
+                        <div class="space-y-1.5">
+                            <label for="from-input" class="text-xs text-zinc-400">보내는 사람 <span class="text-zinc-600">(선택)</span></label>
+                            <input type="text" id="from-input" placeholder="예: 지민 드림" class="w-full rounded-xl bg-zinc-950 border border-zinc-700 focus:border-red-500 px-3.5 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 outline-none transition-all">
+                        </div>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <label for="greeting-select" class="text-xs text-zinc-400">메시지 추천 (10개)</label>
+                        <select id="greeting-select" class="w-full rounded-xl bg-zinc-950 border border-zinc-700 focus:border-red-500 px-3.5 py-2.5 text-sm text-zinc-100 outline-none transition-all cursor-pointer">
+                            <!-- JS로 10개 옵션 동적 생성 -->
+                        </select>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <label for="message-input" class="text-xs text-zinc-400">메시지 내용</label>
+                        <textarea id="message-input" rows="3" placeholder="직접 입력하거나 위 추천 문구를 선택하세요." class="w-full rounded-xl bg-zinc-950 border border-zinc-700 focus:border-red-500 px-3.5 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 outline-none resize-none transition-all"></textarea>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 우측: 9:16 실제 카드 미리보기 -->
+            <section class="lg:col-span-5 flex flex-col items-center gap-4 lg:sticky lg:top-24">
+                <div class="w-full max-w-[360px] flex items-center justify-between px-1">
+                    <span class="text-sm font-semibold text-zinc-200 flex items-center gap-2">
+                        <i data-lucide="smartphone" class="w-4 h-4 text-red-400"></i>
+                        실제 카드 미리보기 <span class="text-xs font-normal text-zinc-400">(9:16)</span>
+                    </span>
+                </div>
+
+                <!-- 9:16 비율 카드 컨테이너 -->
+                <div id="card-preview" class="relative w-full max-w-[360px] aspect-[9/16] rounded-2xl overflow-hidden bg-zinc-900 border border-zinc-700 shadow-2xl shadow-black/80 select-none">
+                    <!-- 배경 이미지 -->
+                    <img id="preview-bg-img" src="https://placehold.co/720x1280/18181b/52525b?text=Christmas+Card+Preview" alt="크리스마스 카드 배경" class="w-full h-full object-cover transition-opacity duration-500">
+                    
+                    <!-- 하단 가독성 그라데이션 오버레이 -->
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent pointer-events-none"></div>
+
+                    <!-- 입력 글자 출력 영역 (화면 아래쪽, 너무 아래는 아님) -->
+                    <div id="card-text-overlay" class="absolute inset-x-0 bottom-[11%] px-6 text-center flex flex-col items-center gap-2.5 pointer-events-none">
+                        <p id="preview-to" class="hidden text-sm sm:text-base font-semibold tracking-wide text-white card-text-shadow"></p>
+                        <p id="preview-message" class="text-base sm:text-lg font-bold leading-relaxed text-white whitespace-pre-wrap break-keep card-text-shadow"></p>
+                        <p id="preview-from" class="hidden text-xs sm:text-sm font-medium text-zinc-100 card-text-shadow mt-1"></p>
+                    </div>
+
+                    <!-- 로딩 애니메이션 오버레이 -->
+                    <div id="loading-overlay" class="hidden absolute inset-0 bg-black/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-20">
+                        <div class="relative w-24 h-24 mb-4 flex items-center justify-center overflow-hidden">
+                            <span class="snow-dot absolute top-0 left-[10%] w-2 h-2 rounded-full bg-white"></span>
+                            <span class="snow-dot absolute top-0 left-[30%] w-1.5 h-1.5 rounded-full bg-red-300"></span>
+                            <span class="snow-dot absolute top-0 left-[55%] w-2.5 h-2.5 rounded-full bg-white"></span>
+                            <span class="snow-dot absolute top-0 left-[75%] w-1.5 h-1.5 rounded-full bg-amber-200"></span>
+                            <span class="snow-dot absolute top-0 left-[90%] w-2 h-2 rounded-full bg-white"></span>
+                            <div class="w-12 h-12 border-4 border-zinc-700 border-t-red-500 rounded-full animate-spin"></div>
+                        </div>
+                        <p id="loading-status" class="text-sm font-bold text-white mb-1">카드 이미지를 생성하고 있습니다...</p>
+                        <p id="loading-substatus" class="text-xs text-zinc-400">나노바나나 모델이 마법을 부리는 중 ✨</p>
+                    </div>
+                </div>
+
+                <!-- 다운로드 버튼 -->
+                <button id="download-btn" type="button" class="w-full max-w-[360px] py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.99]">
+                    <i data-lucide="download" class="w-4 h-4 text-emerald-400"></i>
+                    9:16 카드 이미지 다운로드
+                </button>
+            </section>
+        </div>
+
+        <!-- 하단: 최근 생성한 이미지 갤러리 (히스토리) -->
+        <section class="mt-12 pt-8 border-t border-zinc-800">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                    <i data-lucide="history" class="w-5 h-5 text-red-400"></i>
+                    최근 생성한 카드 갤러리
+                </h2>
+                <span id="history-count" class="text-xs text-zinc-400">0개의 이미지</span>
+            </div>
+            <div id="gallery-container" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-4">
+                <div id="gallery-empty" class="col-span-full py-10 text-center rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/40 text-sm text-zinc-500">
+                    아직 생성한 카드가 없습니다. 위에서 나만의 크리스마스 카드를 만들어보세요!
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 숨겨진 캔버스 (다운로드 합성용, 9:16 FHD 해상도) -->
+    <canvas id="export-canvas" class="hidden" width="1080" height="1920"></canvas>
+
+    <!-- 실시간 카메라 촬영 모달 -->
+    <div id="camera-modal" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex flex-col items-center justify-center p-4">
+        <div class="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden shadow-2xl flex flex-col">
+            <div class="flex items-center justify-between px-4 py-3 border-b border-zinc-800">
+                <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                    <i data-lucide="camera" class="w-4 h-4 text-red-400"></i>
+                    카메라 촬영
+                </h3>
+                <button type="button" id="close-camera-btn" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="relative bg-black aspect-[3/4] sm:aspect-[4/3] flex items-center justify-center overflow-hidden">
+                <video id="camera-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+                <canvas id="camera-canvas" class="hidden"></canvas>
+            </div>
+            <div class="p-4 flex items-center justify-between gap-3 bg-zinc-900">
+                <button type="button" id="switch-camera-btn" class="px-3.5 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                    <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                    전환
+                </button>
+                <button type="button" id="capture-photo-btn" class="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-lg shadow-red-900/30 transition-all active:scale-95">
+                    <i data-lucide="aperture" class="w-5 h-5"></i>
+                    촬영하기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 기본 데이터 및 상태 관리
+        // ==========================================
+        const STYLES = [
+            { id: 'realistic', label: '실사', desc: 'photorealistic, ultra detailed, cinematic warm lighting, 8k photography' },
+            { id: 'ghibli', label: '지브리', desc: 'Studio Ghibli anime style, hand-painted watercolor background, cozy whimsical atmosphere' },
+            { id: 'pixar', label: '픽사', desc: 'Pixar 3D animation style, cute expressive features, soft global illumination, vibrant colors' },
+            { id: 'fairytale', label: '동화', desc: 'classic storybook fairytale illustration, soft pastel textures, magical glowing dust, enchanting' },
+            { id: 'chibi', label: '치비', desc: 'cute chibi character style, adorable proportions, sparkling festive lights, kawaii holiday vibe' }
+        ];
+
+        const DEFAULT_PROMPTS = [
+            "따뜻한 벽난로 앞 거대한 크리스마스 트리 아래에서 미소 짓는 모습, 포근한 스웨터",
+            "눈 내리는 유럽풍 크리스마스 마켓 거리, 반짝이는 전구와 따뜻한 조명",
+            "빨간 산타 모자와 목도리를 두르고 선물을 안고 있는 따뜻한 연말 분위기",
+            "반짝이는 보케 조명과 붉은 오너먼트가 가득한 아늑한 실내 크리스마스 파티",
+            "하얀 눈이 소복이 쌓인 겨울 숲속, 황금빛 별과 사슴이 어우러진 환상적인 밤",
+            "창밖으로 함박눈이 내리는 밤, 따뜻한 코코아 머그잔을 들고 있는 포근한 장면",
+            "화려한 루돌프와 썰매가 밤하늘의 오로라를 가로지르는 낭만적인 크리스마스",
+            "커다란 크리스마스 리스와 촛불이 장식된 엔틱한 테이블 앞의 평화로운 순간",
+            "반짝이는 눈꽃 결정과 붉은 포인세티아 꽃이 어우러진 고급스러운 겨울 풍경",
+            "은은한 촛불이 켜진 겨울밤 통나무 오두막과 별이 쏟아지는 밤하늘"
+        ];
+
+        const GREETINGS = [
+            "메리 크리스마스! 올 한 해도 정말 수고 많았어요. 따뜻하고 행복한 연말 보내세요.",
+            "하얀 눈처럼 포근하고 기쁨이 가득한 크리스마스 되시길 바랍니다.",
+            "사랑하는 사람들과 웃음꽃 피는 행복한 크리스마스 보내세요!",
+            "올 한 해 함께해서 감사했습니다. 다가오는 새해에도 건강하고 행복하세요.",
+            "반짝이는 트리 불빛처럼 당신의 연말도 환하게 빛나길 응원합니다.",
+            "추운 겨울이지만 마음만은 누구보다 따뜻한 크리스마스 되세요.",
+            "소중한 당신에게 기적 같은 행복이 찾아오는 메리 크리스마스!",
+            "올 한 해 베풀어주신 마음에 깊이 감사드리며, 평안한 성탄절 보내세요.",
+            "맛있는 음식과 좋은 사람들로 가득한 완벽한 크리스마스 보내시길 바라요.",
+            "메리 크리스마스 & 해피 뉴 이어! 내년에도 좋은 일만 가득하길!"
+        ];
+
+        let state = {
+            selectedStyle: STYLES[0],
+            attachedImageBase64: null,
+            attachedImageMimeType: null,
+            currentGeneratedImageUrl: null,
+            currentPrompts: [...DEFAULT_PROMPTS],
+            history: []
+        };
+
+        // ==========================================
+        // 2. DOM 요소 참조
+        // ==========================================
+        const el = {
+            styleButtons: document.getElementById('style-buttons'),
+            promptInput: document.getElementById('prompt-input'),
+            recommendedList: document.getElementById('recommended-prompts-list'),
+            refreshPromptsBtn: document.getElementById('refresh-prompts-btn'),
+            fileUpload: document.getElementById('file-upload'),
+            openCameraBtn: document.getElementById('open-camera-btn'),
+            cameraModal: document.getElementById('camera-modal'),
+            closeCameraBtn: document.getElementById('close-camera-btn'),
+            switchCameraBtn: document.getElementById('switch-camera-btn'),
+            capturePhotoBtn: document.getElementById('capture-photo-btn'),
+            cameraVideo: document.getElementById('camera-video'),
+            cameraCanvas: document.getElementById('camera-canvas'),
+            clearImageBtn: document.getElementById('clear-image-btn'),
+            attachedWrapper: document.getElementById('attached-preview-wrapper'),
+            attachedImg: document.getElementById('attached-preview-img'),
+            attachedName: document.getElementById('attached-file-name'),
+            generateBtn: document.getElementById('generate-btn'),
+            downloadBtn: document.getElementById('download-btn'),
+            toInput: document.getElementById('to-input'),
+            fromInput: document.getElementById('from-input'),
+            greetingSelect: document.getElementById('greeting-select'),
+            messageInput: document.getElementById('message-input'),
+            previewBgImg: document.getElementById('preview-bg-img'),
+            previewTo: document.getElementById('preview-to'),
+            previewMessage: document.getElementById('preview-message'),
+            previewFrom: document.getElementById('preview-from'),
+            loadingOverlay: document.getElementById('loading-overlay'),
+            loadingStatus: document.getElementById('loading-status'),
+            loadingSubstatus: document.getElementById('loading-substatus'),
+            galleryContainer: document.getElementById('gallery-container'),
+            galleryEmpty: document.getElementById('gallery-empty'),
+            historyCount: document.getElementById('history-count'),
+            exportCanvas: document.getElementById('export-canvas'),
+            toastContainer: document.getElementById('toast-container')
+        };
+
+        // ==========================================
+        // 3. 유틸리티 함수 (알림 토스트, 재시도 fetch)
+        // ==========================================
+        function showToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            const bgClass = type === 'error'
+                ? 'bg-red-900/90 border-red-700 text-red-100'
+                : type === 'success'
+                    ? 'bg-emerald-900/90 border-emerald-700 text-emerald-100'
+                    : 'bg-zinc-800/90 border-zinc-700 text-zinc-100';
+            toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl border backdrop-blur-md text-xs sm:text-sm font-medium shadow-xl transition-all duration-300 ${bgClass}`;
+            toast.textContent = message;
+            el.toastContainer.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-6px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        async function fetchWithRetry(url, options, retries = 2, delay = 1000) {
+            for (let i = 0; i <= retries; i++) {
+                const res = await fetch(url, options);
+                if (res.ok) return res.json();
+                if (i < retries) {
+                    await new Promise(resolve => setTimeout(resolve, delay * (i + 1)));
+                } else {
+                    const errText = await res.text().catch(() => '');
+                    throw new Error(`HTTP ${res.status}: ${errText}`);
+                }
+            }
+        }
+
+        // ==========================================
+        // 4. UI 렌더링 & 실시간 미리보기 동기화
+        // ==========================================
+        function renderStyles() {
+            if (!el.styleButtons) return;
+            el.styleButtons.innerHTML = '';
+            STYLES.forEach(style => {
+                const isSelected = state.selectedStyle.id === style.id;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition-all ${
+                    isSelected
+                        ? 'bg-red-600 border-red-500 text-white shadow-lg shadow-red-900/30'
+                        : 'bg-zinc-950 border-zinc-700 text-zinc-300 hover:bg-zinc-800 hover:border-zinc-600'
+                }`;
+                btn.textContent = style.label;
+                btn.addEventListener('click', () => {
+                    state.selectedStyle = style;
+                    renderStyles();
+                });
+                el.styleButtons.appendChild(btn);
+            });
+        }
+
+        function renderRecommendedPrompts() {
+            if (!el.recommendedList) return;
+            el.recommendedList.innerHTML = '';
+            state.currentPrompts.forEach(prompt => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'text-left text-xs px-3 py-1.5 rounded-lg bg-zinc-950 border border-zinc-700/80 text-zinc-300 hover:bg-zinc-800 hover:border-red-500/50 hover:text-white transition-all';
+                btn.textContent = prompt;
+                btn.addEventListener('click', () => {
+                    el.promptInput.value = prompt;
+                });
+                el.recommendedList.appendChild(btn);
+            });
+        }
+
+        function initGreetings() {
+            if (!el.greetingSelect) return;
+            el.greetingSelect.innerHTML = '';
+            GREETINGS.forEach((msg, idx) => {
+                const opt = document.createElement('option');
+                opt.value = msg;
+                opt.textContent = `${idx + 1}. ${msg}`;
+                el.greetingSelect.appendChild(opt);
+            });
+            el.messageInput.value = GREETINGS[0];
+            updateCardPreviewText();
+        }
+
+        function updateCardPreviewText() {
+            const toVal = el.toInput.value.trim();
+            const msgVal = el.messageInput.value.trim();
+            const fromVal = el.fromInput.value.trim();
+
+            if (toVal) {
+                el.previewTo.textContent = `To. ${toVal}`;
+                el.previewTo.classList.remove('hidden');
+            } else {
+                el.previewTo.textContent = '';
+                el.previewTo.classList.add('hidden');
+            }
+
+            el.previewMessage.textContent = msgVal;
+
+            if (fromVal) {
+                el.previewFrom.textContent = `From. ${fromVal}`;
+                el.previewFrom.classList.remove('hidden');
+            } else {
+                el.previewFrom.textContent = '';
+                el.previewFrom.classList.add('hidden');
+            }
+        }
+
+        function renderGallery() {
+            if (!el.galleryContainer) return;
+            el.historyCount.textContent = `${state.history.length}개의 이미지`;
+            el.galleryContainer.innerHTML = '';
+
+            if (state.history.length === 0) {
+                el.galleryContainer.appendChild(el.galleryEmpty);
+                return;
+            }
+
+            state.history.forEach(item => {
+                const card = document.createElement('button');
+                card.type = 'button';
+                card.className = 'group relative aspect-[9/16] rounded-xl overflow-hidden bg-zinc-900 border border-zinc-800 hover:border-red-500/70 transition-all text-left';
+                card.innerHTML = `
+                    <img src="${item.url}" alt="${item.styleLabel}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                    <div class="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/80 via-black/40 to-transparent">
+                        <span class="inline-block px-1.5 py-0.5 rounded bg-red-600/80 text-[10px] font-bold text-white">${item.styleLabel}</span>
+                    </div>
+                `;
+                card.addEventListener('click', () => {
+                    state.currentGeneratedImageUrl = item.url;
+                    el.previewBgImg.src = item.url;
+                    showToast('선택한 이미지를 미리보기에 불러왔습니다.');
+                });
+                el.galleryContainer.appendChild(card);
+            });
+        }
+
+        // ==========================================
+        // 5. 이미지 첨부 및 실시간 카메라 촬영 처리
+        // ==========================================
+        let cameraStream = null;
+        let currentFacingMode = 'user'; // 'user'(전면) 또는 'environment'(후면)
+
+        function handleImageFile(file) {
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const dataUrl = e.target.result;
+                const [meta, base64] = dataUrl.split(',');
+                const mimeType = meta.match(/:(.*?);/)?.[1] || 'image/png';
+                state.attachedImageBase64 = base64;
+                state.attachedImageMimeType = mimeType;
+                el.attachedImg.src = dataUrl;
+                el.attachedName.textContent = file.name || '촬영한 사진.jpg';
+                el.attachedWrapper.classList.remove('hidden');
+                el.clearImageBtn.classList.remove('hidden');
+                showToast('원본 이미지가 첨부되었습니다.', 'success');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function startCamera(facingMode = 'user') {
+            stopCameraStream();
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                showToast('이 브라우저는 카메라 기능을 지원하지 않습니다.', 'error');
+                return;
+            }
+            try {
+                cameraStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: facingMode },
+                    audio: false
+                });
+                el.cameraVideo.srcObject = cameraStream;
+                el.cameraModal.classList.remove('hidden');
+                // 전면 카메라일 경우 거울 모드 적용
+                el.cameraVideo.style.transform = facingMode === 'user' ? 'scaleX(-1)' : 'none';
+            } catch (err) {
+                console.error(err);
+                showToast('카메라 권한이 거부되었거나 사용할 수 없습니다.', 'error');
+            }
+        }
+
+        function stopCameraStream() {
+            if (cameraStream) {
+                cameraStream.getTracks().forEach(track => track.stop());
+                cameraStream = null;
+            }
+        }
+
+        function closeCamera() {
+            stopCameraStream();
+            el.cameraVideo.srcObject = null;
+            el.cameraModal.classList.add('hidden');
+        }
+
+        function capturePhoto() {
+            const video = el.cameraVideo;
+            const canvas = el.cameraCanvas;
+            if (!video.videoWidth || !video.videoHeight) return;
+
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const ctx = canvas.getContext('2d');
+
+            // 전면 카메라 거울 모드 그대로 저장
+            if (currentFacingMode === 'user') {
+                ctx.translate(canvas.width, 0);
+                ctx.scale(-1, 1);
+            }
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+            const [meta, base64] = dataUrl.split(',');
+            state.attachedImageBase64 = base64;
+            state.attachedImageMimeType = 'image/jpeg';
+            el.attachedImg.src = dataUrl;
+            el.attachedName.textContent = `카메라_촬영_${Date.now()}.jpg`;
+            el.attachedWrapper.classList.remove('hidden');
+            el.clearImageBtn.classList.remove('hidden');
+
+            closeCamera();
+            showToast('사진이 촬영되어 첨부되었습니다!', 'success');
+        }
+
+        el.fileUpload.addEventListener('change', e => handleImageFile(e.target.files[0]));
+        el.openCameraBtn.addEventListener('click', () => startCamera(currentFacingMode));
+        el.closeCameraBtn.addEventListener('click', closeCamera);
+        el.switchCameraBtn.addEventListener('click', () => {
+            currentFacingMode = currentFacingMode === 'user' ? 'environment' : 'user';
+            startCamera(currentFacingMode);
+        });
+        el.capturePhotoBtn.addEventListener('click', capturePhoto);
+        el.clearImageBtn.addEventListener('click', () => {
+            state.attachedImageBase64 = null;
+            state.attachedImageMimeType = null;
+            el.fileUpload.value = '';
+            el.attachedWrapper.classList.add('hidden');
+            el.clearImageBtn.classList.add('hidden');
+            showToast('첨부 이미지가 삭제되었습니다.');
+        });
+
+        // ==========================================
+        // 6. 추천 프롬프트 10개 자동 생성 (Gemini 3 Flash)
+        // ==========================================
+        async function generateNewPrompts() {
+            el.refreshPromptsBtn.disabled = true;
+            const originalHTML = el.refreshPromptsBtn.innerHTML;
+            el.refreshPromptsBtn.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i> 생성 중...`;
+            lucide.createIcons();
+
+            try {
+                const apiKey = "";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+                const promptText = state.attachedImageBase64 
+                    ? "첨부된 인물 사진으로 크리스마스 카드 이미지를 생성할 때 쓰기 좋은 감성적이고 예쁜 한국어 이미지 프롬프트 10개를 추천해줘. JSON 배열 문자열로만 응답해."
+                    : "아름다운 크리스마스 카드 배경 이미지를 생성하기 좋은 한국어 이미지 프롬프트 10개를 추천해줘. JSON 배열 문자열로만 응답해.";
+
+                const payload = {
+                    contents: [{ parts: [{ text: promptText }] }],
+                    generationConfig: {
+                        responseMimeType: "application/json",
+                        responseSchema: {
+                            type: "ARRAY",
+                            items: { type: "STRING" }
+                        }
+                    }
+                };
+
+                const result = await fetchWithRetry(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (text) {
+                    const parsed = JSON.parse(text);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        state.currentPrompts = parsed.slice(0, 10);
+                        renderRecommendedPrompts();
+                        showToast('새로운 추천 프롬프트 10개가 생성되었습니다!', 'success');
+                    }
+                }
+            } catch (err) {
+                console.error(err);
+                showToast('추천 프롬프트를 불러오는데 실패했습니다.', 'error');
+            } finally {
+                el.refreshPromptsBtn.disabled = false;
+                el.refreshPromptsBtn.innerHTML = originalHTML;
+                lucide.createIcons();
+            }
+        }
+
+        // ==========================================
+        // 7. 크리스마스 카드 이미지 생성 (나노바나나 최신 모델)
+        // ==========================================
+        async function generateCardImage() {
+            const userPrompt = el.promptInput.value.trim() || state.currentPrompts[0];
+            const style = state.selectedStyle;
+
+            // UI 로딩 시작
+            el.loadingOverlay.classList.remove('hidden');
+            el.loadingStatus.textContent = '카드 이미지를 생성하고 있습니다...';
+            el.loadingSubstatus.textContent = state.attachedImageBase64 
+                ? `첨부 이미지와 [${style.label}] 스타일을 합성 중 ✨`
+                : `[${style.label}] 스타일의 크리스마스 배경을 그리는 중 ✨`;
+            el.generateBtn.disabled = true;
+
+            try {
+                const apiKey = "";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent?key=${apiKey}`;
+
+                const finalPrompt = `Create a vertical 9:16 Christmas greeting card illustration with no text inside the image. Scene description: ${userPrompt}. Art style: ${style.desc}. Leave some visually calm negative space in the lower area for greeting text overlay.`;
+
+                const parts = [{ text: finalPrompt }];
+                if (state.attachedImageBase64 && state.attachedImageMimeType) {
+                    parts.push({
+                        inlineData: {
+                            mimeType: state.attachedImageMimeType,
+                            data: state.attachedImageBase64
+                        }
+                    });
+                }
+
+                const payload = {
+                    contents: [{ role: 'user', parts }],
+                    generationConfig: {
+                        responseModalities: ['IMAGE'],
+                        imageConfig: { aspectRatio: "9:16" }
+                    }
+                };
+
+                const result = await fetchWithRetry(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const imgPart = result?.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
+                if (!imgPart) {
+                    throw new Error('이미지 데이터를 받지 못했습니다.');
+                }
+
+                const imageUrl = `data:${imgPart.inlineData.mimeType};base64,${imgPart.inlineData.data}`;
+                state.currentGeneratedImageUrl = imageUrl;
+                el.previewBgImg.src = imageUrl;
+
+                // 갤러리 히스토리 추가
+                state.history.unshift({
+                    url: imageUrl,
+                    styleLabel: style.label,
+                    prompt: userPrompt,
+                    createdAt: new Date().toISOString()
+                });
+                renderGallery();
+                showToast('크리스마스 카드가 완성되었습니다!', 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('이미지 생성 중 오류가 발생했습니다. 다시 시도해주세요.', 'error');
+            } finally {
+                el.loadingOverlay.classList.add('hidden');
+                el.generateBtn.disabled = false;
+            }
+        }
+
+        // ==========================================
+        // 8. 9:16 카드 이미지 합성 및 다운로드
+        // ==========================================
+        function wrapTextLines(ctx, text, maxWidth) {
+            const rawLines = text.split('\n');
+            const lines = [];
+            rawLines.forEach(rawLine => {
+                const words = rawLine.split(' ');
+                let currentLine = '';
+                words.forEach(word => {
+                    const testLine = currentLine ? `${currentLine} ${word}` : word;
+                    if (ctx.measureText(testLine).width > maxWidth && currentLine) {
+                        lines.push(currentLine);
+                        currentLine = word;
+                    } else {
+                        currentLine = testLine;
+                    }
+                });
+                lines.push(currentLine);
+            });
+            return lines;
+        }
+
+        async function downloadCard() {
+            const imgSrc = state.currentGeneratedImageUrl || el.previewBgImg.src;
+            if (!imgSrc) return;
+
+            try {
+                const canvas = el.exportCanvas;
+                const ctx = canvas.getContext('2d');
+                const width = 1080;
+                const height = 1920;
+
+                const img = new Image();
+                img.crossOrigin = 'anonymous';
+                img.onload = () => {
+                    // 배경 이미지 중앙 cover 크롭
+                    const imgRatio = img.width / img.height;
+                    const targetRatio = width / height;
+                    let drawW, drawH, offsetX = 0, offsetY = 0;
+
+                    if (imgRatio > targetRatio) {
+                        drawH = height;
+                        drawW = img.width * (height / img.height);
+                        offsetX = (width - drawW) / 2;
+                    } else {
+                        drawW = width;
+                        drawH = img.height * (width / img.width);
+                        offsetY = (height - drawH) / 2;
+                    }
+                    ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+
+                    // 하단 그라데이션 오버레이
+                    const grad = ctx.createLinearGradient(0, height * 0.45, 0, height);
+                    grad.addColorStop(0, 'rgba(0,0,0,0)');
+                    grad.addColorStop(1, 'rgba(0,0,0,0.75)');
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(0, height * 0.45, width, height * 0.55);
+
+                    // 텍스트 그리기 설정 (흰색 + 그림자)
+                    ctx.textAlign = 'center';
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+                    ctx.shadowBlur = 18;
+                    ctx.shadowOffsetX = 0;
+                    ctx.shadowOffsetY = 4;
+
+                    const toVal = el.toInput.value.trim();
+                    const msgVal = el.messageInput.value.trim();
+                    const fromVal = el.fromInput.value.trim();
+
+                    // 하단에서 약 11% 위를 기준으로 역순 배치
+                    let currentY = height * 0.89;
+
+                    if (fromVal) {
+                        ctx.font = '500 42px "Noto Sans KR", sans-serif';
+                        ctx.fillText(`From. ${fromVal}`, width / 2, currentY);
+                        currentY -= 80;
+                    }
+
+                    if (msgVal) {
+                        ctx.font = '700 54px "Noto Sans KR", sans-serif';
+                        const lines = wrapTextLines(ctx, msgVal, width - 160);
+                        const lineHeight = 82;
+                        for (let i = lines.length - 1; i >= 0; i--) {
+                            ctx.fillText(lines[i], width / 2, currentY);
+                            currentY -= lineHeight;
+                        }
+                        currentY -= 24;
+                    }
+
+                    if (toVal) {
+                        ctx.font = '600 46px "Noto Sans KR", sans-serif';
+                        ctx.fillText(`To. ${toVal}`, width / 2, currentY);
+                    }
+
+                    // 파일 다운로드
+                    const link = document.createElement('a');
+                    link.download = `christmas-card-${Date.now()}.png`;
+                    link.href = canvas.toDataURL('image/png');
+                    link.click();
+                    showToast('9:16 크리스마스 카드가 저장되었습니다!', 'success');
+                };
+                img.onerror = () => showToast('이미지 저장 중 오류가 발생했습니다.', 'error');
+                img.src = imgSrc;
+            } catch (err) {
+                console.error(err);
+                showToast('이미지 저장에 실패했습니다.', 'error');
+            }
+        }
+
+        // ==========================================
+        // 9. 이벤트 리스너 바인딩 & 초기화
+        // ==========================================
+        el.greetingSelect.addEventListener('change', (e) => {
+            el.messageInput.value = e.target.value;
+            updateCardPreviewText();
+        });
+        el.toInput.addEventListener('input', updateCardPreviewText);
+        el.messageInput.addEventListener('input', updateCardPreviewText);
+        el.fromInput.addEventListener('input', updateCardPreviewText);
+        el.refreshPromptsBtn.addEventListener('click', generateNewPrompts);
+        el.generateBtn.addEventListener('click', generateCardImage);
+        el.downloadBtn.addEventListener('click', downloadCard);
+
+        // 초기화 실행
+        window.addEventListener('load', () => {
+            lucide.createIcons();
+            renderStyles();
+            renderRecommendedPrompts();
+            initGreetings();
+            el.promptInput.value = DEFAULT_PROMPTS[0];
+        });
+    </script>
+</body>
+</html>
